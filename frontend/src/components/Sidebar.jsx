@@ -22,24 +22,24 @@ const recruitmentNavigation = [
 ]
 
 const employerNavigation = [
-  ['Employer Dashboard', '\u{1F3E0}'],
-  ['Employer My Organization', '\u{1F3E2}'],
-  ['Employer Job Requests', '\u{2795}'],
-  ['Employer Job Openings', '\u{1F4BC}'],
-  ['Employer Candidates', '\u{1F465}'],
-  ['Employer Applications', '\u{1F4C4}'],
-  ['Employer Interviews / Tests', '\u{1F91D}'],
-  ['Employer Hiring', '\u{2705}'],
-  ['Employer Notifications', '\u{1F514}'],
+  ['Employer Dashboard', '🏠'],
+  ['Employer My Organization', '🏢'],
+  ['Employer Job Requests', '➕'],
+  ['Employer Job Openings', '💼'],
+  ['Employer Candidates', '👥'],
+  ['Employer Applications', '📄'],
+  ['Employer Interviews / Tests', '🤝'],
+  ['Employer Hiring', '✅'],
+  ['Employer Notifications', '🔔'],
 ]
 
 const candidateNavigation = [
-  ['Candidate Available Jobs', '\u{1F4BC}'],
-  ['Candidate My Applications', '\u{1F4C4}'],
-  ['Candidate Interviews', '\u{1F91D}'],
-  ['Candidate My Offers', '\u{1F4D1}'],
-  ['Candidate Documents', '\u{1F4C1}'],
-  ['Candidate Notifications', '\u{1F514}'],
+  ['Candidate Available Jobs', '💼'],
+  ['Candidate My Applications', '📄'],
+  ['Candidate Interviews', '🤝'],
+  ['Candidate My Offers', '📑'],
+  ['Candidate Documents', '📁'],
+  ['Candidate Notifications', '🔔'],
 ]
 
 const administrationNavigation = [
@@ -50,8 +50,8 @@ const administrationNavigation = [
   ['System Configuration', '⚙️', true, 'settings'],
   ['System Activity', '📋', true, 'activity'],
   ['Administration Employers', '♙'],
-  ['Employer Access Requests', '♙'],
-  ['Candidate Approvals', '♙'],
+  ['Employer Access Requests', '♙', true, 'employer-access-requests'],
+  ['Candidate Approvals', '♙', true, 'candidate-approvals'],
 ]
 
 const toolNavigation = [
@@ -114,10 +114,19 @@ export default function Sidebar({ activePage, onNavigate, auth }) {
                 return ['Dashboard', 'My Profile'].includes(label)
               }
 
+              const isEmployerManagerOnly =
+                auth?.roles?.includes('Employer Manager') &&
+                !isHRManager &&
+                !isAdministrator
+
+              if (isEmployerManagerOnly) {
+                return label === 'My Profile'
+              }
+
               return ['Dashboard', 'My Profile'].includes(label)
             })
             .map(([label, icon]) =>
-              renderItem([label, icon, true])
+              renderItem([label, icon, true, label])
             )}
 
         </div>

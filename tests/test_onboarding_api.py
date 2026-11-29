@@ -14,7 +14,7 @@ ORGANIZATION_ID = "005F50D3-26AB-F111-9B32-000D3AC9134A"
 APPLICATION_ID = "6528C71E-FEAD-F111-9B33-000D3AC8B575"
 ONBOARDING_ID = "AD0E5641-E5B0-F111-9B33-000D3AC7AD82"
 
-ADMINISTRATOR_GROUP_ID = "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66"
+ADMINISTRATOR_GROUP_ID = "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
 
 
 def make_principal(
@@ -174,6 +174,12 @@ def test_onboarding_create_returns_created_record(
         onboarding_api,
         "_application_repository",
         fake_application_repository(application),
+    )
+
+    monkeypatch.setattr(
+        onboarding_api._audit_log_repository,
+        "create_log",
+        lambda **kwargs: None,
     )
 
     created = fake_onboarding()
@@ -389,7 +395,33 @@ def test_onboarding_get_returns_record(
 def test_onboarding_update_returns_updated_record(
     monkeypatch,
 ):
-    application = object()
+    application = type(
+        "FakeApplication",
+        (),
+        {"destination_country": "Saudi Arabia"},
+    )()
+
+    monkeypatch.setattr(
+        onboarding_api,
+        "_deployment_readiness_service",
+        type(
+            "FakeReadinessService",
+            (),
+            {
+                "check": lambda self, **kwargs: {
+                    "ready": True,
+                    "next_step": None,
+                    "prerequisites": [],
+                },
+            },
+        )(),
+    )
+    monkeypatch.setattr(
+        onboarding_api._audit_log_repository,
+        "create_log",
+        lambda **kwargs: None,
+    )
+
     onboarding = fake_onboarding()
 
     updated = fake_onboarding()

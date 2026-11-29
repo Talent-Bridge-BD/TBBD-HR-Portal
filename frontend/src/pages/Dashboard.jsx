@@ -7,8 +7,117 @@ import WorkplaceAssistant from '../components/WorkplaceAssistant'
 import banner from '../assets/images/tbbd-workplace-hub.jpg'
 import { getEmployeeDisplayName } from '../utils/employee'
 import { authenticatedFetch } from '../utils/auth'
+import { useOrganization } from '../context/OrganizationContext'
 import { employeeDashboard } from '../data/employeeDashboard'
 import EmployerDashboard from './EmployerDashboard'
+import AdministratorOrganizations from './AdministratorOrganizations'
+
+function formatWorkplaceActivity(activity) {
+  const action = String(activity?.action || '').toLowerCase()
+
+  let details = activity?.details || {}
+
+  if (typeof details === 'string') {
+    try {
+      details = JSON.parse(details)
+    } catch {
+      details = {}
+    }
+  }
+
+  const candidateLabel =
+    details.candidate_email ||
+    details.candidate_name ||
+    'Candidate'
+
+  const jobTitle = details.job_title || ''
+
+  if (action === 'status_update') {
+    const newStatus = String(details.new_status || '').toLowerCase()
+
+    if (newStatus === 'shortlisted') {
+      return {
+        title: 'Candidate shortlisted',
+        detail: jobTitle
+          ? `${jobTitle} · ${candidateLabel}`
+          : candidateLabel,
+      }
+    }
+
+    if (newStatus === 'under_review') {
+      return {
+        title: 'Candidate moved to review',
+        detail: jobTitle
+          ? `${jobTitle} · ${candidateLabel}`
+          : candidateLabel,
+      }
+    }
+
+    if (newStatus) {
+      return {
+        title: 'Candidate status updated',
+        detail: jobTitle
+          ? `${jobTitle} · ${candidateLabel} · ${newStatus.replace(/_/g, ' ')}`
+          : `${candidateLabel} · ${newStatus.replace(/_/g, ' ')}`,
+      }
+    }
+  }
+
+  if (action === 'ready_for_hiring') {
+    return {
+      title: 'Candidate ready for hiring',
+      detail:
+        details.readiness_source === 'interview_pass'
+          ? 'Readiness confirmed after interview'
+          : 'Hiring readiness confirmed',
+    }
+  }
+
+  const fallbackAction =
+    activity?.event_type ||
+    activity?.action ||
+    'Workplace activity'
+
+  return {
+    title: String(fallbackAction)
+      .replace(/[_-]+/g, ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    detail: jobTitle
+      ? `${jobTitle} · ${candidateLabel}`
+      : 'Recent workplace activity',
+  }
+}
+
+
+function formatCalendarDate(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(date)
+}
+
+function formatCalendarTime(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  return new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+function getInterviewCandidateLabel(interview) {
+  const name = [
+    interview.candidate_first_name,
+    interview.candidate_last_name,
+  ].filter(Boolean).join(' ')
+
+  return name || interview.candidate_email || 'Candidate'
+}
 
 export default function Dashboard({ auth, onNavigate }) {
   const isAdministrator = auth?.roles?.includes('Administrator')
@@ -16,6 +125,11 @@ export default function Dashboard({ auth, onNavigate }) {
   const isEmployerManager = auth?.roles?.some((role) =>
     ['Employer Manager', 'Employer.Manager'].includes(role),
   )
+  const {
+    selectedOrganizationId,
+    organizationLoading,
+    requiresOrganizationSelection,
+  } = useOrganization()
 
   const [operations, setOperations] = useState({
     active_jobs: 0,
@@ -36,6 +150,15 @@ export default function Dashboard({ auth, onNavigate }) {
     Deployment: 0,
     Completed: 0,
   })
+
+  const [workplaceNotifications, setWorkplaceNotifications] = useState([])
+  const [workplaceNotificationsLoading, setWorkplaceNotificationsLoading] = useState(true)
+  const [workplaceNotificationsError, setWorkplaceNotificationsError] = useState('')
+  const [workplaceActivity, setWorkplaceActivity] = useState([])
+  const [activityLoading, setActivityLoading] = useState(true)
+  const [calendarEvents, setCalendarEvents] = useState([])
+  const [calendarLoading, setCalendarLoading] = useState(true)
+  const [calendarError, setCalendarError] = useState('')
 
   useEffect(() => {
     if (!isAdministrator && !isHRManager) return
@@ -61,13 +184,189 @@ export default function Dashboard({ auth, onNavigate }) {
       .then((data) => setPipeline(data))
       .catch((error) => console.error(error))
   }, [isAdministrator, isHRManager])
-  const [workplaceNotifications, setWorkplaceNotifications] = useState([])
-  const [workplaceNotificationsLoading, setWorkplaceNotificationsLoading] = useState(true)
-  const [workplaceNotificationsError, setWorkplaceNotificationsError] = useState('')
+  useEffect(() => {
+    if (!isAdministrator && !isHRManager) {
+      setWorkplaceActivity([])
+      setActivityLoading(false)
+      return
+    }
+
+    let cancelled = false
+
+    async function loadActivity() {
+      try {
+        setActivityLoading(true)
+
+        const response = await authenticatedFetch('/api/activity?limit=3')
+
+        if (!response.ok) {
+          throw new Error(
+            `Unable to load workplace activity: ${response.status}`
+          )
+        }
+
+        const data = await response.json()
+
+        if (!cancelled) {
+          setWorkplaceActivity(
+            Array.isArray(data?.activities) ? data.activities : []
+          )
+        }
+      } catch (error) {
+        console.error(error)
+
+        if (!cancelled) {
+          setWorkplaceActivity([])
+        }
+      } finally {
+        if (!cancelled) {
+          setActivityLoading(false)
+        }
+      }
+    }
+
+    loadActivity()
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAdministrator, isHRManager])
+
 
   useEffect(() => {
-    if (!isAdministrator && !isHRManager) return
+    if (!isAdministrator && !isHRManager) {
+      setCalendarEvents([])
+      setCalendarLoading(false)
+      setCalendarError('')
+      return
+    }
 
+    if (organizationLoading) return
+
+    if (!selectedOrganizationId) {
+      setCalendarEvents([])
+      setCalendarLoading(false)
+      setCalendarError('')
+      return
+    }
+
+    let cancelled = false
+
+    async function loadCalendarEvents() {
+      setCalendarLoading(true)
+      setCalendarError('')
+
+      try {
+        const organizationId = encodeURIComponent(selectedOrganizationId)
+
+        const [interviewsResponse, testsResponse] = await Promise.all([
+          authenticatedFetch(
+            `/api/interviews?organization_id=${organizationId}`
+          ),
+          authenticatedFetch(
+            `/api/trade-tests?organization_id=${organizationId}`
+          ),
+        ])
+
+        if (!interviewsResponse.ok) {
+          throw new Error(
+            `Unable to load interviews (${interviewsResponse.status}).`
+          )
+        }
+
+        if (!testsResponse.ok) {
+          throw new Error(
+            `Unable to load trade tests (${testsResponse.status}).`
+          )
+        }
+
+        const [interviewsData, testsData] = await Promise.all([
+          interviewsResponse.json(),
+          testsResponse.json(),
+        ])
+
+        const now = Date.now()
+
+        const interviews = (Array.isArray(interviewsData?.interviews)
+          ? interviewsData.interviews
+          : [])
+          .filter((item) => {
+            const date = new Date(item.scheduled_start).getTime()
+            const status = String(item.status || '').toLowerCase()
+
+            return (
+              Number.isFinite(date) &&
+              date >= now &&
+              ['scheduled', 'rescheduled'].includes(status)
+            )
+          })
+          .map((item) => ({
+            id: `interview-${item.id}`,
+            type: 'Interview',
+            scheduledAt: item.scheduled_start,
+            title: `Interview · ${item.job_title || 'Recruitment interview'}`,
+            detail: getInterviewCandidateLabel(item),
+            destination: 'Recruitment Interviews',
+          }))
+
+        const tests = (Array.isArray(testsData?.trade_tests)
+          ? testsData.trade_tests
+          : [])
+          .filter((item) => {
+            const date = new Date(item.scheduled_at).getTime()
+            const status = String(item.status || '').toLowerCase()
+
+            return (
+              Number.isFinite(date) &&
+              date >= now &&
+              status === 'scheduled'
+            )
+          })
+          .map((item) => ({
+            id: `trade-test-${item.id}`,
+            type: 'Trade test',
+            scheduledAt: item.scheduled_at,
+            title: `Trade test · ${item.test_type || 'Assessment'}`,
+            detail: item.location || item.assessor_name || 'Scheduled assessment',
+            destination: 'Recruitment Trade Tests',
+          }))
+
+        const events = [...interviews, ...tests].sort(
+          (a, b) =>
+            new Date(a.scheduledAt).getTime() -
+            new Date(b.scheduledAt).getTime()
+        )
+
+        if (!cancelled) setCalendarEvents(events)
+      } catch (error) {
+        console.error('Failed to load workplace calendar:', error)
+
+        if (!cancelled) {
+          setCalendarEvents([])
+          setCalendarError(
+            'Upcoming events could not be loaded. Please try again later.'
+          )
+        }
+      } finally {
+        if (!cancelled) setCalendarLoading(false)
+      }
+    }
+
+    loadCalendarEvents()
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    isAdministrator,
+    isHRManager,
+    organizationLoading,
+    selectedOrganizationId,
+  ])
+
+
+
+  useEffect(() => {
     let cancelled = false
 
     async function loadWorkplaceNotifications() {
@@ -115,6 +414,76 @@ export default function Dashboard({ auth, onNavigate }) {
     applications,
     announcements,
   } = employeeDashboard
+
+
+  const calendarContent = (
+    <div className="workplace-activity-list">
+      {organizationLoading && (isAdministrator || isHRManager) ? (
+        <div className="workplace-empty-card">
+          <strong>Loading organization…</strong>
+          <p>Preparing calendar events for your organization.</p>
+        </div>
+      ) : (isAdministrator || isHRManager) && calendarLoading ? (
+        <div className="workplace-empty-card">
+          <strong>Loading upcoming events…</strong>
+          <p>Retrieving scheduled interviews and trade tests.</p>
+        </div>
+      ) : calendarError ? (
+        <div className="workplace-empty-card" role="alert">
+          <strong>Calendar unavailable</strong>
+          <p>{calendarError}</p>
+        </div>
+      ) : (isAdministrator || isHRManager) && !selectedOrganizationId ? (
+        <div className="workplace-empty-card">
+          <strong>
+            {requiresOrganizationSelection
+              ? 'Select an organization'
+              : 'No organization available'}
+          </strong>
+          <p>
+            {requiresOrganizationSelection
+              ? 'Choose an organization to view its upcoming recruitment events.'
+              : 'Your account does not currently have an available organization to display.'}
+          </p>
+        </div>
+      ) : !(isAdministrator || isHRManager) ? (
+        <div className="workplace-empty-card">
+          <span className="workplace-empty-icon">◷</span>
+          <strong>No calendar events available</strong>
+          <p>
+            Upcoming events are not connected to this dashboard yet.
+          </p>
+        </div>
+      ) : calendarEvents.length === 0 ? (
+        <div className="workplace-empty-card">
+          <span className="workplace-empty-icon">◷</span>
+          <strong>No upcoming events</strong>
+          <p>Scheduled interviews and trade tests will appear here.</p>
+        </div>
+      ) : (
+        calendarEvents.slice(0, 5).map((event) => (
+          <button
+            className="workplace-notification-item"
+            type="button"
+            key={event.id}
+            onClick={() => onNavigate(event.destination)}
+          >
+            <span className="workplace-notification-dot" />
+            <span>
+              <strong>{event.title}</strong>
+              <small>
+                {formatCalendarDate(event.scheduledAt)}
+                {' · '}
+                {formatCalendarTime(event.scheduledAt)}
+                {' · '}
+                {event.detail}
+              </small>
+            </span>
+          </button>
+        ))
+      )}
+    </div>
+  )
 
   const recruitmentJourney = [
     {
@@ -336,7 +705,7 @@ export default function Dashboard({ auth, onNavigate }) {
             </div>
           </section>
 
-          <section className="workplace-dashboard-card-grid">
+<section className="workplace-dashboard-card-grid">
             <DashboardCard title="My Tasks">
               <div className="workplace-summary-card">
                 <div>
@@ -391,61 +760,7 @@ export default function Dashboard({ auth, onNavigate }) {
             </DashboardCard>
           </section>
 
-          <section className="workplace-dashboard-card-grid">
-            <DashboardCard title="Upcoming Calendar">
-              <div className="workplace-empty-card">
-                <span className="workplace-empty-icon">◷</span>
-                <strong>Calendar coming soon</strong>
-                <p>
-                  Upcoming events will appear here when the workplace calendar
-                  data source is connected.
-                </p>
-              </div>
-            </DashboardCard>
-
-            <DashboardCard title="Recent Activity">
-              <div className="workplace-empty-card">
-                <span className="workplace-empty-icon">•</span>
-                <strong>No recent activity</strong>
-                <p>
-                  Recent workplace activity will appear here when an approved
-                  activity source is available.
-                </p>
-              </div>
-            </DashboardCard>
-          </section>
-
-          <section className="dashboard-two-column admin-dashboard-actions">
-            <DashboardCard title="Quick Actions">
-              <div className="quick-actions">
-                <QuickAction
-                  icon="+"
-                  label="Create Job"
-                  onClick={() => onNavigate('Recruitment Jobs')}
-                />
-                <QuickAction
-                  icon="◈"
-                  label="Add Candidate"
-                  onClick={() => onNavigate('Recruitment Candidates')}
-                />
-                <QuickAction
-                  icon="◌"
-                  label="Review Applications"
-                  onClick={() => onNavigate('Recruitment Applications')}
-                />
-                <QuickAction
-                  icon="◷"
-                  label="Screening"
-                  onClick={() => onNavigate('Recruitment Screening')}
-                />
-                <QuickAction
-                  icon="◉"
-                  label="Schedule Interview"
-                  onClick={() => onNavigate('Recruitment Interviews')}
-                />
-              </div>
-            </DashboardCard>
-
+          <section className="admin-dashboard-full-width">
             <DashboardCard title="Action Required">
               <div className="action-required-list">
                 {pipeline.Applied > 0 ? (
@@ -457,7 +772,7 @@ export default function Dashboard({ auth, onNavigate }) {
                     <span className="action-required-icon">!</span>
                     <span>
                       <strong>{pipeline.Applied}</strong>
-                      <small>Applications require review</small>
+                      <small>Candidates awaiting application review</small>
                     </span>
                     <span className="action-required-arrow">→</span>
                   </button>
@@ -500,6 +815,90 @@ export default function Dashboard({ auth, onNavigate }) {
                     No actions required.
                   </div>
                 ) : null}
+              </div>
+            </DashboardCard>
+          </section>
+
+          <section className="workplace-dashboard-card-grid">
+            <DashboardCard title="Upcoming Calendar">
+              {calendarContent}
+            </DashboardCard>
+
+            <DashboardCard title="Recent Activity">
+              <div className="workplace-activity-list">
+                {activityLoading ? (
+                  <div className="workplace-empty-card">
+                    <strong>Loading activity…</strong>
+                    <p>Recent workplace activity is being loaded.</p>
+                  </div>
+                ) : workplaceActivity.length > 0 ? (
+                  workplaceActivity.map((activity) => {
+                    const formatted = formatWorkplaceActivity(activity)
+
+                    return (
+                      <article
+                        className="workplace-activity-item"
+                        key={activity.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onNavigate('Recruitment Candidates')}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            onNavigate('Recruitment Candidates')
+                          }
+                        }}
+                      >
+                        <span className="workplace-activity-icon">•</span>
+                        <div>
+                          <strong>{formatted.title}</strong>
+                          <small>{formatted.detail}</small>
+                        </div>
+                      </article>
+                    )
+                  })
+                ) : (
+                  <div className="workplace-empty-card">
+                    <strong>No recent activity</strong>
+                    <p>
+                      Recent workplace and recruitment activity will appear
+                      here when available.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </DashboardCard>
+
+          </section>
+
+          <section className="admin-dashboard-full-width admin-dashboard-actions">
+            <DashboardCard title="Quick Actions">
+              <div className="quick-actions">
+                <QuickAction
+                  icon="+"
+                  label="Create Job"
+                  onClick={() => onNavigate('Recruitment Jobs')}
+                />
+                <QuickAction
+                  icon="◈"
+                  label="Add Candidate"
+                  onClick={() => onNavigate('Recruitment Candidates')}
+                />
+                <QuickAction
+                  icon="◌"
+                  label="Review Applications"
+                  onClick={() => onNavigate('Recruitment Applications')}
+                />
+                <QuickAction
+                  icon="◷"
+                  label="Screening"
+                  onClick={() => onNavigate('Recruitment Screening')}
+                />
+                <QuickAction
+                  icon="◉"
+                  label="Schedule Interview"
+                  onClick={() => onNavigate('Recruitment Interviews')}
+                />
               </div>
             </DashboardCard>
           </section>
@@ -584,14 +983,7 @@ export default function Dashboard({ auth, onNavigate }) {
 
           <section className="workplace-dashboard-card-grid">
             <DashboardCard title="Upcoming Calendar">
-              <div className="workplace-empty-card">
-                <span className="workplace-empty-icon">◷</span>
-                <strong>Calendar coming soon</strong>
-                <p>
-                  Upcoming events will appear here when the workplace calendar
-                  data source is connected.
-                </p>
-              </div>
+              {calendarContent}
             </DashboardCard>
 
             <DashboardCard title="Recent Activity">

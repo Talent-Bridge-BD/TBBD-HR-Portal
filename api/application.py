@@ -1,9 +1,10 @@
-import base64
-import json
 
 from fastapi import APIRouter, HTTPException, Request
 
 from repositories.application import SqlApplicationRepository
+from repositories.application_roles import application_role_repository
+from repositories.user_profile import SqlUserProfileRepository
+from repositories.audit_logs import AuditLogRepository
 from repositories.candidate_document import SqlCandidateDocumentRepository
 from repositories.blob_storage import BlobStorageRepository
 from repositories.organization import SqlOrganizationRepository
@@ -25,20 +26,16 @@ _application_service = ApplicationService(
     _application_repository,
 )
 _organization_repository = SqlOrganizationRepository()
+_user_profile_repository = SqlUserProfileRepository()
 _candidate_document_repository = SqlCandidateDocumentRepository()
 _blob_repository = BlobStorageRepository()
-
-
-EMPLOYER_MANAGER_GROUP_ID = "7088ce1f-8e01-4c7c-88fd-a257721a35df"
-HR_MANAGER_GROUP_ID = "9a977cf0-7c9f-4024-9415-357a8a4292bc"
-ADMINISTRATOR_GROUP_ID = "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66"
+_audit_log_repository = AuditLogRepository()
 
 
 def get_application_authorization_context(
     request: Request,
 ):
     principal = get_request_principal(request)
-
     if not principal:
         raise HTTPException(
             status_code=401,
@@ -46,19 +43,72 @@ def get_application_authorization_context(
         )
 
     principal_id = principal.get("id")
-
     if not principal_id:
         raise HTTPException(
             status_code=401,
             detail="Authenticated user identity is required",
         )
 
-    memberships = _organization_repository.get_active_memberships(
-        principal_id,
+    authorization_principal = dict(principal)
+    context = build_authorization_context_from_principal(
+        authorization_principal,
+        [],
     )
 
+    # Application-managed Administrator assignments are a separate,
+    # explicit authorization source. Resolve the canonical application
+    # user ID before checking the assignment.
+    if not is_global_administrator(context):
+        principal_email = str(principal.get("email") or "").strip()
+        application_user_id = str(principal_id)
+
+        if principal_email:
+            try:
+                profile = _user_profile_repository.get_by_email(
+                    principal_email
+                )
+            except ValueError:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "Multiple user profiles match the signed-in email."
+                    ),
+                )
+
+            if profile is not None:
+                application_user_id = str(profile.user_id)
+
+        try:
+            has_application_admin_role = (
+                application_role_repository.has_role(
+                    application_user_id,
+                    "Administrator",
+                )
+            )
+        except Exception as ex:
+            print(
+                f"[APPLICATION ADMIN ROLE LOOKUP FAILED] "
+                f"{type(ex).__name__}: {ex}",
+                flush=True,
+            )
+            has_application_admin_role = False
+
+        if has_application_admin_role:
+            authorization_principal["id"] = application_user_id
+            roles = set(authorization_principal.get("roles") or [])
+            roles.add("Administrator")
+            authorization_principal["roles"] = list(roles)
+
+            context = build_authorization_context_from_principal(
+                authorization_principal,
+                [],
+            )
+
+    memberships = _organization_repository.get_active_memberships(
+        context.user_id,
+    )
     context = build_authorization_context_from_principal(
-        principal,
+        authorization_principal,
         memberships,
     )
 
@@ -67,7 +117,6 @@ def get_application_authorization_context(
         "HR Manager",
         "Administrator",
     }
-
     if not context.roles.intersection(allowed_roles):
         raise HTTPException(
             status_code=403,
@@ -78,6 +127,7 @@ def get_application_authorization_context(
 
 
 def _require_organization_access(
+
     request: Request,
     organization_id: str,
 ):
@@ -139,6 +189,8 @@ async def update_application_status(
         request,
         organization_id,
     )
+    principal = get_request_principal(request) or {}
+
     allowed_statuses = {
         "submitted",
         "under_review",
@@ -147,6 +199,7 @@ async def update_application_status(
         "offered",
         "hired",
         "rejected",
+        "withdrawn",
     }
 
     normalized_status = status.strip().lower()
@@ -156,6 +209,19 @@ async def update_application_status(
             status_code=400,
             detail=f"Invalid application status: {status}",
         )
+
+    existing_application = _application_service.get_application(
+        organization_id,
+        application_id,
+    )
+
+    if existing_application is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Application not found",
+        )
+
+    previous_status = existing_application.status
 
     application = _application_service.update_status(
         organization_id,
@@ -169,11 +235,30 @@ async def update_application_status(
             detail="Application not found",
         )
 
+    _audit_log_repository.create_log(
+        user_id=principal.get("id"),
+        user_email=principal.get("email"),
+        user_name=principal.get("name"),
+        organization_id=organization_id,
+        event_type="application",
+        action="status_update",
+        entity_type="application",
+        entity_id=str(application.id),
+        status="success",
+        details={
+            "candidate_id": application.candidate_id,
+            "candidate_email": application.candidate_email,
+            "job_id": application.job_id,
+            "job_title": application.job_title,
+            "previous_status": previous_status,
+            "new_status": application.status,
+        },
+    )
+
     return {
         "application": application.__dict__,
         "message": "Application status updated successfully",
     }
-
 
 
 @router.get("/{application_id}/documents")

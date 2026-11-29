@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from repositories.organization import SqlOrganizationRepository
+from repositories.application_roles import application_role_repository
+from repositories.user_profile import SqlUserProfileRepository
 from services.authorization import (
     AUTHORIZATION_ROLES,
     build_authorization_context_from_principal,
@@ -15,6 +17,7 @@ router = APIRouter(
 )
 
 _organization_repository = SqlOrganizationRepository()
+_user_profile_repository = SqlUserProfileRepository()
 
 
 def _get_administrator_context(request: Request):
@@ -26,10 +29,61 @@ def _get_administrator_context(request: Request):
             detail="Authenticated user required",
         )
 
+    # First trust only roles and group mappings recognized by the central
+    # authorization service.
+    authorization_principal = dict(principal)
     context = build_authorization_context_from_principal(
-        principal,
+        authorization_principal,
         [],
     )
+
+    # Application-managed Administrator assignments are a separate,
+    # explicit authorization source. Resolve the canonical application
+    # user ID before checking that assignment.
+    if not is_global_administrator(context):
+        principal_email = str(principal.get("email") or "").strip()
+        user_id = str(principal["id"])
+
+        if principal_email:
+            try:
+                profile = _user_profile_repository.get_by_email(
+                    principal_email
+                )
+            except ValueError:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "Multiple user profiles match the signed-in email."
+                    ),
+                )
+
+            if profile is not None:
+                user_id = str(profile.user_id)
+
+        try:
+            has_application_admin_role = (
+                application_role_repository.has_role(
+                    user_id,
+                    "Administrator",
+                )
+            )
+        except Exception as ex:
+            print(
+                f"[ADMIN ROLE LOOKUP FAILED] {type(ex).__name__}: {ex}",
+                flush=True,
+            )
+            has_application_admin_role = False
+
+        if has_application_admin_role:
+            authorization_principal["id"] = user_id
+            roles = set(authorization_principal.get("roles") or [])
+            roles.add("Administrator")
+            authorization_principal["roles"] = list(roles)
+
+            context = build_authorization_context_from_principal(
+                authorization_principal,
+                [],
+            )
 
     if not is_global_administrator(context):
         raise HTTPException(
@@ -47,15 +101,33 @@ def get_administrator_dashboard(request: Request):
     organizations = (
         _organization_repository.list_active_organizations()
     )
+    members = _organization_repository.list_all_members()
 
     return {
         "organizations": {
-            "total": None,
-            "active": len(organizations),
+            "total": len(organizations),
+            "active": len(
+                [
+                    organization
+                    for organization in organizations
+                    if organization.status == "active"
+                ]
+            ),
         },
         "users": {
-            "total": None,
-            "active": None,
+            "total": len(
+                {
+                    member.user_id
+                    for member in members
+                }
+            ),
+            "active": len(
+                {
+                    member.user_id
+                    for member in members
+                    if member.status == "active"
+                }
+            ),
         },
         "roles": {
             "total": len(AUTHORIZATION_ROLES),

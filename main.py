@@ -3,7 +3,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from api.administrator import router as administrator_router
+from api.administrator_activity import router as administrator_activity_router
+from api.activity import router as activity_router
 from api.administrator_organizations import router as administrator_organizations_router
+from api.administrator_candidate_approvals import router as administrator_candidate_approvals_router
+from api.administrator_candidate_roles import router as administrator_candidate_roles_router
+from api.employer_access_requests import (
+    router as employer_access_requests_router,
+    public_router as public_employer_access_requests_router,
+)
 
 import os
 from fastapi import FastAPI
@@ -19,11 +27,21 @@ from services.authorization import (
     build_authorization_context,
     is_global_administrator,
 )
-from services.local_auth import get_request_principal
+from services.local_auth import (
+    TBBD_EXTERNAL_ID_TENANT_ID,
+    TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+    TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
+    get_request_principal,
+    is_employer_external_principal,
+    has_external_employer_manager_group,
+)
 from repositories.application_roles import (
     application_role_repository as _application_role_assignment_repository,
 )
+from repositories.external_identity import SqlExternalIdentityMappingRepository
 from repositories.organization import SqlOrganizationRepository
+from repositories.user_profile import SqlUserProfileRepository
+from api import candidate as candidate_api
 from api.candidate import router as candidate_router
 from api.employer import router as employer_router
 from api.job import router as job_router
@@ -42,14 +60,8 @@ from api.user_profile import router as user_profile_router
 from api.recruitment_pipeline import router as recruitment_pipeline_router
 from api.organization import router as organization_router
 from api.notifications import router as notifications_router
-from api.administrator_candidate_approvals import router as administrator_candidate_approvals_router
-from api.administrator_candidate_roles import router as administrator_candidate_roles_router
 from api.administrator_notifications import (
     router as administrator_notifications_router
-)
-from api.employer_access_requests import (
-    router as employer_access_requests_router,
-    public_router as public_employer_access_requests_router,
 )
 
 app = FastAPI()
@@ -77,6 +89,8 @@ _azure_openai_client = AzureOpenAI(
     api_version="2024-10-21",
 )
 app.include_router(administrator_router)
+app.include_router(administrator_activity_router)
+app.include_router(activity_router)
 app.include_router(administrator_organizations_router)
 app.include_router(candidate_router)
 app.include_router(employer_router)
@@ -107,6 +121,67 @@ app.include_router(public_employer_access_requests_router)
 app.include_router(legacy_employer_access_requests_router)
 
 _organization_repository = SqlOrganizationRepository()
+_user_profile_repository = SqlUserProfileRepository()
+_identity_mapping_repository = SqlExternalIdentityMappingRepository(
+    _organization_repository._connection
+)
+
+
+def _resolve_application_user_id(principal):
+    """Resolve a mapped Employer External ID to its canonical app user."""
+    principal_id = str(principal.get("id") or "").strip()
+
+    if not is_employer_external_principal(principal):
+        return principal_id
+
+    if not has_external_employer_manager_group(principal):
+        raise HTTPException(
+            status_code=403,
+            detail="External Employer Manager group membership is required",
+        )
+
+    external_object_id = str(
+        principal.get("object_id") or principal_id
+    ).strip()
+
+    if not external_object_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Employer external identity is incomplete",
+        )
+
+    mapping = _identity_mapping_repository.get_mapping(
+        provider=TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
+        tenant_id=TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        external_object_id=external_object_id,
+    )
+
+    if mapping is None:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Employer external identity has not been linked "
+                "to an application account"
+            ),
+        )
+
+    if str(mapping.get("status") or "").casefold() != "active":
+        raise HTTPException(
+            status_code=403,
+            detail="Employer external identity mapping is not active",
+        )
+
+    application_user_id = str(
+        mapping.get("application_user_id") or ""
+    ).strip()
+
+    if not application_user_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Employer identity mapping has no application user",
+        )
+
+    return application_user_id
 
 from services.authorization import (
     build_authorization_context,
@@ -127,6 +202,24 @@ async def get_current_user(request: Request):
 
     principal_id = principal.get("id") or ""
     principal_name = principal.get("email") or ""
+
+    is_employer_identity = is_employer_external_principal(principal)
+    user_id = _resolve_application_user_id(principal)
+
+    # A verified Employer identity mapping is authoritative.
+    # Do not replace its canonical application ID with an email lookup.
+    if not is_employer_identity:
+        try:
+            profile = _user_profile_repository.get_by_email(principal_name)
+        except ValueError:
+            raise HTTPException(
+                status_code=409,
+                detail="Multiple user profiles match the signed-in email.",
+            )
+
+        if profile is not None:
+            user_id = profile.user_id
+
     claims = principal.get("claims") or []
 
     def claim_values(claim_type):
@@ -136,10 +229,10 @@ async def get_current_user(request: Request):
             if claim.get("typ") == claim_type and claim.get("val")
         ]
 
-    # Candidate is deliberately removed before shared role resolution.
-    # Neither a Candidate token role nor a Candidate group claim grants
-    # Candidate access without an active application-managed assignment.
+    # Candidate access must come from an active application-managed
+    # assignment, not from a token role or an unverified group claim.
     authorization_principal = dict(principal)
+    authorization_principal["id"] = user_id
     authorization_principal["roles"] = [
         role
         for role in (principal.get("roles") or [])
@@ -154,9 +247,13 @@ async def get_current_user(request: Request):
         )
     ]
 
-    memberships = _organization_repository.get_active_memberships(
-        principal_id
+    is_candidate_identity = (
+        principal.get("tenant_id") == TBBD_EXTERNAL_ID_TENANT_ID
+        and not is_employer_identity
     )
+
+    memberships = _organization_repository.get_active_memberships(user_id)
+
     authorization_context = build_authorization_context_from_principal(
         authorization_principal,
         memberships,
@@ -166,7 +263,8 @@ async def get_current_user(request: Request):
     try:
         candidate_status = (
             _application_role_assignment_repository.assignment_status(
-                str(principal_id), "Candidate"
+                str(principal_id),
+                "Candidate",
             )
         )
     except Exception:
@@ -176,11 +274,11 @@ async def get_current_user(request: Request):
     if candidate_status == "active":
         roles.add("Candidate")
 
-    if not roles:
+    if not roles and not is_candidate_identity and not is_employer_identity:
         roles.add("Employee")
 
     authorization_context = build_authorization_context(
-        user_id=principal_id,
+        user_id=user_id,
         roles=roles,
         memberships=memberships,
     )
@@ -188,7 +286,7 @@ async def get_current_user(request: Request):
     return {
         "authenticated": True,
         "user": {
-            "id": principal_id,
+            "id": user_id,
             "email": principal_name,
             "name": next(iter(claim_values("name")), principal_name),
         },
@@ -209,12 +307,16 @@ async def list_organizations(request: Request):
             detail="Authenticated user identity is required",
         )
 
-    principal_id = principal["id"]
+    principal_id = _resolve_application_user_id(principal)
+
+    authorization_principal = dict(principal)
+    authorization_principal["id"] = principal_id
+
     memberships = _organization_repository.get_active_memberships(
         principal_id
     )
     context = build_authorization_context_from_principal(
-        principal,
+        authorization_principal,
         memberships,
     )
 
@@ -257,11 +359,16 @@ async def get_organization(organization_id: str, request: Request):
             detail="Authenticated user identity is required",
         )
 
+    principal_id = _resolve_application_user_id(principal)
+
+    authorization_principal = dict(principal)
+    authorization_principal["id"] = principal_id
+
     memberships = _organization_repository.get_active_memberships(
-        principal["id"]
+        principal_id
     )
     context = build_authorization_context_from_principal(
-        principal,
+        authorization_principal,
         memberships,
     )
 
@@ -299,11 +406,33 @@ def healthz():
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DIST_DIR = BASE_DIR / "dist"
+DIST_DIR = BASE_DIR / "frontend" / "dist"
+
+class FrontendAssets(StaticFiles):
+    def __init__(self):
+        super().__init__(directory=DIST_DIR / "assets", check_dir=False)
+        self.fallback_directory = BASE_DIR / "frontend" / "dist" / "assets"
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except Exception as error:
+            from starlette.exceptions import HTTPException as StarletteHTTPException
+
+            if not isinstance(error, StarletteHTTPException) or error.status_code != 404:
+                raise
+
+            fallback_root = self.fallback_directory.resolve()
+            fallback_file = (fallback_root / path).resolve()
+            if not fallback_file.is_relative_to(fallback_root) or not fallback_file.is_file():
+                raise
+
+            return FileResponse(fallback_file)
+
 
 app.mount(
     "/assets",
-    StaticFiles(directory=DIST_DIR / "assets"),
+    FrontendAssets(),
     name="assets",
 )
 
@@ -316,6 +445,29 @@ def employer_access_request_page():
 @app.get("/")
 def home():
     return FileResponse(DIST_DIR / "index.html")
+
+
+
+@app.get("/workplace-hub.html", include_in_schema=False)
+def workplace_hub_html_page():
+    return FileResponse(DIST_DIR / "index.html")
+
+
+
+@app.get("/employer-access-request.html", include_in_schema=False)
+def employer_access_request_html_page():
+    page = DIST_DIR / "employer-access-request.html"
+    if not page.is_file():
+        page = BASE_DIR / "frontend" / "dist" / "employer-access-request.html"
+    return FileResponse(page)
+
+
+@app.get("/employer-access.html", include_in_schema=False)
+def employer_access_legacy_page():
+    page = DIST_DIR / "employer-access-request.html"
+    if not page.is_file():
+        page = BASE_DIR / "frontend" / "dist" / "employer-access-request.html"
+    return FileResponse(page)
 
 
 @app.get("/redirect.html")

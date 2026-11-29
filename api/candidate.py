@@ -34,8 +34,6 @@ from services.job import JobService
 from services.notification_service import NotificationService
 from services.local_auth import get_request_principal
 from repositories.application_roles import application_role_repository
-
-
 router = APIRouter(prefix="/api/candidate", tags=["candidate"])
 
 _repository = SqlCandidateRepository()
@@ -544,6 +542,7 @@ def _claim_values(claims: list[dict], claim_type: str) -> set[str]:
 def get_candidate_role_identity(request: Request) -> str:
     """Require a trusted Candidate claim or an active database assignment."""
     principal = get_request_principal(request)
+
     if not principal or not principal.get("id"):
         raise HTTPException(
             status_code=401,
@@ -554,6 +553,7 @@ def get_candidate_role_identity(request: Request) -> str:
     claims = principal.get("claims") or []
     group_ids = _claim_values(claims, "groups")
     token_roles = _claim_values(claims, "roles")
+
     trusted_claim = (
         CANDIDATE_GROUP_ID in group_ids or "Candidate" in token_roles
     )
@@ -577,11 +577,14 @@ def get_candidate_role_identity(request: Request) -> str:
     if status == "active" or (status is None and trusted_claim):
         return principal_id
 
-    raise HTTPException(status_code=403, detail="Candidate role is required")
+    raise HTTPException(
+        status_code=403,
+        detail="Candidate role is required",
+    )
 
 
 def get_candidate_identity(request: Request) -> str:
-    """Allow a role-authorized candidate to access their profile while pending."""
+    """Allow an authorized Candidate to maintain a pending profile."""
     principal_id = get_candidate_role_identity(request)
     approval = _approval_repository.ensure_candidate(principal_id)
     status = approval.get("approval_status")
@@ -591,6 +594,7 @@ def get_candidate_identity(request: Request) -> str:
             status_code=403,
             detail="Candidate account has not been approved",
         )
+
     if status not in {"pending", "approved"}:
         raise HTTPException(
             status_code=403,
@@ -600,7 +604,7 @@ def get_candidate_identity(request: Request) -> str:
     return principal_id
 
 
-def get_approved_candidate_identity(request: Request) -> str:
+def require_approved_candidate_identity(request: Request) -> str:
     """Require both the Candidate role and administrator approval."""
     principal_id = get_candidate_role_identity(request)
     approval = _approval_repository.ensure_candidate(principal_id)
@@ -611,11 +615,13 @@ def get_approved_candidate_identity(request: Request) -> str:
             status_code=403,
             detail="Candidate account is awaiting administrator approval",
         )
+
     if status == "rejected":
         raise HTTPException(
             status_code=403,
             detail="Candidate account has not been approved",
         )
+
     if status != "approved":
         raise HTTPException(
             status_code=403,
@@ -625,20 +631,27 @@ def get_approved_candidate_identity(request: Request) -> str:
     return principal_id
 
 
+def require_candidate_profile_access(request: Request) -> str:
+    """Allow pending Candidates to maintain profiles; reject rejected accounts."""
+    return get_candidate_identity(request)
+
+
 @router.get("/approval-status")
 async def get_candidate_approval_status(request: Request):
-    """Let a role-authorized candidate check their own approval status."""
-    principal_id = get_candidate_role_identity(request)
-    approval = _approval_repository.ensure_candidate(principal_id)
+    """Let an authorized Candidate check their approval status."""
+    user_id = get_candidate_identity(request)
+    approval = _approval_repository.ensure_candidate(user_id)
+
     return {
         "approval_status": approval.get("approval_status"),
         "reviewed_at": approval.get("reviewed_at"),
+        "approval_notes": approval.get("approval_notes"),
     }
 
 
 @router.get("/profile")
 async def get_candidate_profile(request: Request):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     profile = _service.get_profile(user_id)
 
     if profile is None:
@@ -655,7 +668,7 @@ async def update_candidate_profile(
     payload: CandidateProfileRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     saved = _service.save_profile(
         CandidateProfile(
@@ -672,14 +685,14 @@ async def update_candidate_profile(
 
 @router.get("/jobs")
 async def get_candidate_jobs(request: Request):
-    get_approved_candidate_identity(request)
+    require_approved_candidate_identity(request)
     jobs = _job_service.list_published_jobs()
     return {"jobs": [job.__dict__ for job in jobs]}
 
 
 @router.get("/applications")
 async def get_candidate_applications(request: Request):
-    user_id = get_approved_candidate_identity(request)
+    user_id = require_approved_candidate_identity(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     print(
@@ -704,7 +717,7 @@ async def get_candidate_applications(request: Request):
 
 @router.get("/offers")
 async def get_candidate_offers(request: Request):
-    user_id = get_approved_candidate_identity(request)
+    user_id = require_approved_candidate_identity(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     if candidate_id is None:
@@ -722,7 +735,7 @@ async def accept_candidate_offer(
     offer_id: str,
     request: Request,
 ):
-    user_id = get_approved_candidate_identity(request)
+    user_id = require_approved_candidate_identity(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     if candidate_id is None:
@@ -756,7 +769,7 @@ async def accept_candidate_offer(
 
 @router.get("/interviews")
 async def get_candidate_interviews(request: Request):
-    user_id = get_approved_candidate_identity(request)
+    user_id = require_approved_candidate_identity(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     print(
@@ -782,7 +795,7 @@ async def create_candidate_application(
     payload: CandidateApplicationRequest,
     request: Request,
 ):
-    user_id = get_approved_candidate_identity(request)
+    user_id = require_approved_candidate_identity(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     if candidate_id is None:
@@ -827,11 +840,14 @@ async def create_candidate_application(
                     if candidate_profile and candidate_profile.email
                     else user_id
                 ),
-                subject_data={"job_title": job.title},
+                subject_data={
+                    "job_title": job.title,
+                },
             )
         except Exception as notification_error:
-            print(f"[NOTIFICATION ERROR] {notification_error}")
-
+            print(
+                f"[NOTIFICATION ERROR] {notification_error}"
+            )
     except Exception as exc:
         message = str(exc)
 
@@ -946,7 +962,7 @@ def delete_candidate_education(
 
 @router.get("/experience")
 def list_candidate_experience(request: Request):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     experience = _experience_service.list_experience(user_id)
     return [item.__dict__ for item in experience]
 
@@ -956,7 +972,7 @@ def create_candidate_experience(
     payload: CandidateExperienceRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     try:
         payload.validate_date_range()
@@ -985,7 +1001,7 @@ def update_candidate_experience(
     payload: CandidateExperienceRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     try:
         payload.validate_date_range()
@@ -1020,7 +1036,7 @@ def delete_candidate_experience(
     experience_id: str,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     deleted = _experience_service.delete_experience(user_id, experience_id)
 
@@ -1033,7 +1049,7 @@ def delete_candidate_experience(
 
 @router.get("/languages")
 def list_candidate_languages(request: Request):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     languages = _language_service.list_languages(user_id)
     return [language.__dict__ for language in languages]
 
@@ -1043,8 +1059,7 @@ def create_candidate_language(
     payload: CandidateLanguageRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
-
+    user_id = require_candidate_profile_access(request)
     try:
         language = _language_service.create_language(
             user_id,
@@ -1065,8 +1080,7 @@ def update_candidate_language(
     payload: CandidateLanguageRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
-
+    user_id = require_candidate_profile_access(request)
     try:
         language = _language_service.update_language(
             user_id,
@@ -1093,9 +1107,11 @@ def delete_candidate_language(
     language_id: str,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
-
-    deleted = _language_service.delete_language(user_id, language_id)
+    user_id = require_candidate_profile_access(request)
+    deleted = _language_service.delete_language(
+        user_id,
+        language_id,
+    )
 
     if not deleted:
         raise HTTPException(
@@ -1103,10 +1119,9 @@ def delete_candidate_language(
             detail="Language not found",
         )
 
-
 @router.get("/skills")
 def list_candidate_skills(request: Request):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     skills = _skill_service.list_skills(user_id)
     return [skill.__dict__ for skill in skills]
 
@@ -1116,7 +1131,7 @@ def create_candidate_skill(
     payload: CandidateSkillRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     try:
         skill = _skill_service.create_skill(
@@ -1137,7 +1152,7 @@ def update_candidate_skill(
     payload: CandidateSkillRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     try:
         skill = _skill_service.update_skill(
@@ -1164,7 +1179,7 @@ def delete_candidate_skill(
     skill_id: str,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     deleted = _skill_service.delete_skill(user_id, skill_id)
 
@@ -1177,7 +1192,7 @@ def delete_candidate_skill(
 
 @router.get("/preferences")
 def get_candidate_preferences(request: Request):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     preferences = _preferences_service.get_preferences(user_id)
 
     if preferences is None:
@@ -1185,13 +1200,12 @@ def get_candidate_preferences(request: Request):
 
     return {"preferences": preferences.__dict__}
 
-
 @router.put("/preferences")
 def save_candidate_preferences(
     payload: CandidatePreferencesRequest,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
 
     try:
         preferences = _preferences_service.save_preferences(
@@ -1221,7 +1235,7 @@ def save_candidate_preferences(
 
 @router.get("/documents")
 async def get_candidate_documents(request: Request):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     if candidate_id is None:
@@ -1243,7 +1257,7 @@ async def upload_candidate_document(
     document_type: str,
     file: UploadFile = File(...),
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     if candidate_id is None:
@@ -1286,7 +1300,7 @@ async def download_candidate_document(
     document_id: str,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     if candidate_id is None:
@@ -1332,7 +1346,7 @@ async def delete_candidate_document(
     document_id: str,
     request: Request,
 ):
-    user_id = get_candidate_identity(request)
+    user_id = require_candidate_profile_access(request)
     candidate_id = _service.get_candidate_id(user_id)
 
     if candidate_id is None:

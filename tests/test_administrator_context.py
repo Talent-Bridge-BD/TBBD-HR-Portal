@@ -21,6 +21,9 @@ class FakeOrganizationRepository:
     def list_active_organizations(self):
         return []
 
+    def list_all_members(self):
+        return []
+
 
 def make_request(claims):
     encoded = base64.b64encode(
@@ -83,6 +86,17 @@ def test_administrator_context_denies_user_without_admin_role_or_group(
     monkeypatch,
     fake_organization_repository,
 ):
+    # Keep this authorization test independent of Azure SQL.
+    monkeypatch.setattr(
+        administrator._user_profile_repository,
+        "get_by_email",
+        lambda email: None,
+    )
+    monkeypatch.setattr(
+        administrator.application_role_repository,
+        "has_role",
+        lambda user_id, role: False,
+    )
     request = make_request([
         {"typ": "name", "val": "Ordinary User"},
         {"typ": "preferred_username", "val": "user@example.test"},

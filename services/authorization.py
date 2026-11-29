@@ -91,18 +91,42 @@ def build_authorization_context(
 ) -> AuthorizationContext:
     """Build context from verified roles and matching active memberships."""
 
-    normalized_roles = frozenset(
+    normalized_roles = {
         normalized
         for role in roles
         if (normalized := normalize_role(role))
+    }
+
+    membership_records = tuple(memberships)
+    requested_user_id = str(user_id).strip().casefold()
+
+    active_memberships = tuple(
+        membership
+        for membership in membership_records
+        if (
+            str(getattr(membership, "user_id", "")).strip().casefold()
+            == requested_user_id
+            and str(getattr(membership, "status", "")).strip().casefold()
+            == "active"
+        )
     )
+
+    # An active Employer Manager membership is authoritative application
+    # evidence of that role. Do not infer other roles from memberships.
+    for membership in active_memberships:
+        membership_role = normalize_role(
+            getattr(membership, "role", "")
+        )
+        if membership_role == "Employer Manager":
+            normalized_roles.add(membership_role)
+
+    normalized_roles = frozenset(normalized_roles)
 
     organization_ids = {
         membership.organization_id
-        for membership in memberships
+        for membership in active_memberships
         if (
-            getattr(membership, "user_id", None) == user_id
-            and getattr(membership, "status", None) == "active"
+            getattr(membership, "organization_id", None)
             and normalize_role(getattr(membership, "role", ""))
             in {"HR Manager", "Employer Manager"}
             and normalize_role(getattr(membership, "role", ""))

@@ -229,6 +229,12 @@ def test_administrator_can_create_membership(monkeypatch):
         lambda **kwargs: None,
     )
 
+    monkeypatch.setattr(
+        organization_api._audit_log_repository,
+        "create_log",
+        lambda **kwargs: None,
+    )
+
     repository = make_repository()
     monkeypatch.setattr(
         organization_api,
@@ -296,6 +302,12 @@ def test_inactive_membership_can_be_reactivated(monkeypatch):
         lambda **kwargs: None,
     )
 
+    monkeypatch.setattr(
+        organization_api._audit_log_repository,
+        "create_log",
+        lambda **kwargs: None,
+    )
+
     repository = make_repository()
     repository._memberships = [
         OrganizationMembership(
@@ -336,6 +348,12 @@ def test_patch_can_revoke_membership(monkeypatch):
         lambda **kwargs: None,
     )
 
+    monkeypatch.setattr(
+        organization_api._audit_log_repository,
+        "create_log",
+        lambda **kwargs: None,
+    )
+
     repository = make_repository()
     repository._memberships = [
         OrganizationMembership(
@@ -365,6 +383,12 @@ def test_patch_can_revoke_membership(monkeypatch):
 
 def test_patch_preserves_membership_role(monkeypatch):
     import api.organization as organization_api
+    monkeypatch.setattr(
+        organization_api._audit_log_repository,
+        "create_log",
+        lambda **kwargs: None,
+    )
+
     monkeypatch.setattr(
         organization_api._audit_log_repository,
         "create_log",

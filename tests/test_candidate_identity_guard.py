@@ -82,7 +82,7 @@ def test_approved_candidate_role_is_accepted(
 
     assert candidate_api.get_candidate_identity(make_request()) == principal_id
     assert (
-        candidate_api.get_approved_candidate_identity(make_request())
+        candidate_api.require_approved_candidate_identity(make_request())
         == principal_id
     )
 
@@ -103,7 +103,7 @@ def test_pending_candidate_can_access_profile_but_not_approved_features(
     assert candidate_api.get_candidate_identity(make_request()) == principal_id
 
     with pytest.raises(HTTPException) as exc:
-        candidate_api.get_approved_candidate_identity(make_request())
+        candidate_api.require_approved_candidate_identity(make_request())
 
     assert exc.value.status_code == 403
     assert exc.value.detail == (
@@ -192,3 +192,26 @@ def test_role_repository_failure_fails_closed(
         candidate_api.get_candidate_role_identity(make_request())
 
     assert exc.value.status_code == 503
+
+def test_revoked_candidate_role_blocks_profile_access(monkeypatch):
+    principal = {
+        "id": "revoked-external-candidate",
+        "tenant_id": "unrelated-tenant",
+        "provider_name": "TBBDCandidateExternalID",
+        "claims": [],
+    }
+    roles = InMemoryApplicationRoleRepository()
+    roles.grant_role(principal["id"], "Candidate", assigned_by="test-admin")
+    roles.revoke_role(principal["id"], "Candidate", assigned_by="test-admin")
+
+    monkeypatch.setattr(
+        candidate_api, "get_request_principal", lambda request: principal
+    )
+    monkeypatch.setattr(candidate_api, "_application_role_repository", roles)
+
+    with pytest.raises(HTTPException) as exc:
+        candidate_api.require_candidate_profile_access(make_request())
+
+    assert exc.value.status_code == 403
+    assert "Candidate access is currently inactive" in exc.value.detail
+    assert "contact the TBBD HR team" in exc.value.detail

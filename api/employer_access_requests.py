@@ -10,8 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from api.administrator_organizations import require_admin
 from api import organization as organization_api
 from repositories.employer_access_requests import (
-    EmployerOrganizationConflictError,
-    SqlEmployerAccessRequestRepository,
+    EmployerAccessRequestRepository,
 )
 
 from services.email_service import EmailService
@@ -35,7 +34,7 @@ public_router = APIRouter(
 )
 
 
-_repository = SqlEmployerAccessRequestRepository()
+_repository = EmployerAccessRequestRepository()
 _delivery_log_repository = AdministratorNotificationRepository()
 _identity_mapping_repository = SqlExternalIdentityMappingRepository(
     organization_api._organization_repository._connection
@@ -161,12 +160,10 @@ def legacy_review_employer_access_request(
     try:
         item = _repository.review_request(
             request_id,
-            status=status,
+            status=status.title(),
             reviewed_by=reviewer_id,
             review_notes=review_notes,
         )
-    except EmployerOrganizationConflictError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from None
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from None
     except Exception:
@@ -247,8 +244,6 @@ def review_employer_access_request(
             reviewed_by=reviewer_email or reviewer_id,
             review_notes=payload.review_notes,
         )
-    except EmployerOrganizationConflictError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from None
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from None
     except Exception:
@@ -265,6 +260,7 @@ def review_employer_access_request(
 
     # The review decision is saved. Logging or email failures must not undo it.
     notification_status = "FAILED"
+    failure_reason = "Email provider did not confirm success."
     delivery_log_id = None
 
     company_name = str(record.get("company_name") or "your organization")
@@ -655,7 +651,7 @@ def activate_approved_employer_request(
                 membership_action = "create"
 
             try:
-                _identity_mapping_repository.create_active_mapping(
+                mapping = _identity_mapping_repository.create_active_mapping(
                     provider=TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
                     tenant_id=TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
                     external_object_id=entra_object_id,
@@ -689,9 +685,14 @@ def activate_approved_employer_request(
                     ).strip().lower()
 
                     if (
-                        mapping_user_id != str(profile.user_id)
-                        or mapping_status != "active"
+                        mapping_user_id == str(profile.user_id)
+                        and mapping_status == "active"
                     ):
+                        # The insert may have committed before the repository
+                        # raised an exception. Accept only the intended user's
+                        # confirmed active mapping.
+                        mapping = mapping_after_error
+                    else:
                         try:
                             organization_api._organization_repository.update_membership_status(
                                 organization_id=organization_id,
