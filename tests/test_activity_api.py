@@ -2,7 +2,6 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-from fastapi import HTTPException
 
 from main import app
 from api import activity as api

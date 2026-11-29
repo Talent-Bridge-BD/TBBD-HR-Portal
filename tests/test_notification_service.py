@@ -1,4 +1,3 @@
-from unittest.mock import Mock
 
 import services.notification_service as notification_service
 
