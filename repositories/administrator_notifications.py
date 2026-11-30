@@ -113,6 +113,7 @@ class AdministratorNotificationRepository:
                     name,
                     event_type,
                     subject,
+                    html_body,
                     is_active,
                     created_at,
                     updated_at
@@ -130,6 +131,7 @@ class AdministratorNotificationRepository:
                     "name": row.name,
                     "event_type": row.event_type,
                     "subject": row.subject,
+                    "html_body": row.html_body,
                     "is_active": bool(row.is_active),
                     "created_at": row.created_at,
                     "updated_at": row.updated_at,
@@ -137,6 +139,17 @@ class AdministratorNotificationRepository:
                 for row in rows
             ]
 
+
+    def update_template(self, template_id, subject: str, html_body: str):
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                "UPDATE dbo.notification_templates SET subject = ?, html_body = ?, updated_at = SYSUTCDATETIME() OUTPUT INSERTED.id WHERE id = ?",
+                (subject, html_body, template_id),
+            )
+            row = cursor.fetchone()
+            connection.commit()
+            return str(row.id) if row else None
 
     def list_delivery_logs(self, limit: int = 100):
 

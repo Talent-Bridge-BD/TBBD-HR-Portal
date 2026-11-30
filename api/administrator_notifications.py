@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 
 from repositories.administrator_notifications import (
     AdministratorNotificationRepository,
@@ -8,7 +9,7 @@ from services.administrator_notifications import (
     AdministratorNotificationService,
 )
 
-from services.local_auth import get_request_principal
+from api.administrator import _get_administrator_context
 
 
 router = APIRouter(
@@ -25,28 +26,12 @@ _service = AdministratorNotificationService(
 
 
 def _require_administrator(request: Request):
+    return _get_administrator_context(request)
 
-    principal = get_request_principal(request)
 
-    if not principal:
-        from fastapi import HTTPException
-
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required",
-        )
-
-    roles = principal.get("roles") or []
-
-    if "Administrator" not in roles:
-        from fastapi import HTTPException
-
-        raise HTTPException(
-            status_code=403,
-            detail="Administrator access required",
-        )
-
-    return principal
+class NotificationTemplateUpdateRequest(BaseModel):
+    subject: str = Field(min_length=1, max_length=500)
+    html_body: str = Field(max_length=100000)
 
 
 @router.get("/email-settings")
@@ -80,3 +65,33 @@ def list_delivery_logs(
     return _service.list_delivery_logs(
         limit=limit
     )
+
+
+@router.put("/templates/{template_id}")
+def update_template(
+    template_id: str,
+    payload: NotificationTemplateUpdateRequest,
+    request: Request,
+):
+    _require_administrator(request)
+
+    subject = payload.subject.strip()
+    if not subject:
+        raise HTTPException(
+            status_code=422,
+            detail="Subject cannot be blank",
+        )
+
+    updated_id = _service.update_template(
+        template_id,
+        subject,
+        payload.html_body,
+    )
+
+    if updated_id is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Notification template not found",
+        )
+
+    return {"id": updated_id, "status": "updated"}

@@ -4,12 +4,17 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from repositories.application import SqlApplicationRepository
+from repositories.audit_logs import AuditLogRepository
+from repositories.medical_examination import SqlMedicalExaminationRepository
 from repositories.onboarding import SqlOnboardingRepository
+from repositories.ticketing import SqlTicketingRepository
+from repositories.visa_processing import SqlVisaProcessingRepository
 from repositories.organization import SqlOrganizationRepository
 from services.authorization import (
     build_authorization_context,
     is_global_administrator,
 )
+from services.deployment_readiness import DeploymentReadinessService
 from services.local_auth import get_request_principal
 from services.onboarding import OnboardingService
 
@@ -26,6 +31,16 @@ _onboarding_service = OnboardingService(
 
 _application_repository = SqlApplicationRepository()
 _organization_repository = SqlOrganizationRepository()
+_medical_repository = SqlMedicalExaminationRepository()
+_visa_repository = SqlVisaProcessingRepository()
+_ticketing_repository = SqlTicketingRepository()
+_deployment_readiness_service = DeploymentReadinessService(
+    onboarding_repository=_onboarding_repository,
+    medical_repository=_medical_repository,
+    visa_repository=_visa_repository,
+    ticketing_repository=_ticketing_repository,
+)
+_audit_log_repository = AuditLogRepository()
 
 
 class OnboardingCreateRequest(BaseModel):
@@ -58,7 +73,7 @@ class OnboardingUpdateRequest(BaseModel):
 
 EMPLOYER_MANAGER_GROUP_ID = "7088ce1f-8e01-4c7c-88fd-a257721a35df"
 HR_MANAGER_GROUP_ID = "9a977cf0-7c9f-4024-9415-357a8a4292bc"
-ADMINISTRATOR_GROUP_ID = "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66"
+ADMINISTRATOR_GROUP_ID = "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
 
 
 def _claim_values(
@@ -187,6 +202,29 @@ async def create_onboarding(
             detail="Application not found for this organization",
         )
 
+    if payload.status == "Completed":
+        readiness = _deployment_readiness_service.check(
+            organization_id=organization_id,
+            application_id=payload.application_id,
+            destination_country=application.destination_country,
+            target_onboarding_status="Completed",
+        )
+
+        if not readiness["ready"]:
+            next_step = readiness["next_step"] or "Complete the required workflow steps."
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "DEPLOYMENT_NOT_READY",
+                    "message": (
+                        "Onboarding cannot be marked as Completed yet. "
+                        f"Next step: {next_step}."
+                    ),
+                    "prerequisites": readiness["prerequisites"],
+                    "next_step": next_step,
+                },
+            )
+
     try:
         onboarding = _onboarding_service.create(
             application_id=payload.application_id,
@@ -206,6 +244,23 @@ async def create_onboarding(
             status_code=400,
             detail=str(exc),
         )
+
+    principal = get_request_principal(request) or {}
+
+    _audit_log_repository.create_log(
+        user_id=principal.get("id"),
+        user_email=principal.get("email"),
+        user_name=principal.get("name"),
+        organization_id=organization_id,
+        event_type="onboarding",
+        action="create",
+        entity_type="onboarding",
+        entity_id=str(onboarding.id),
+        status="success",
+        details={
+            "application_id": str(payload.application_id),
+        },
+    )
 
     return {
         "onboarding": onboarding.__dict__
@@ -316,6 +371,29 @@ async def update_onboarding(
             detail="Onboarding record not found",
         )
 
+    if payload.status == "Completed":
+        readiness = _deployment_readiness_service.check(
+            organization_id=organization_id,
+            application_id=onboarding.application_id,
+            destination_country=application.destination_country,
+            target_onboarding_status="Completed",
+        )
+
+        if not readiness["ready"]:
+            next_step = readiness["next_step"] or "Complete the required workflow steps."
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "DEPLOYMENT_NOT_READY",
+                    "message": (
+                        "Onboarding cannot be marked as Completed yet. "
+                        f"Next step: {next_step}."
+                    ),
+                    "prerequisites": readiness["prerequisites"],
+                    "next_step": next_step,
+                },
+            )
+
     try:
         updated = _onboarding_service.update(
             onboarding_id=onboarding_id,
@@ -336,6 +414,29 @@ async def update_onboarding(
             status_code=400,
             detail=str(exc),
         )
+
+    principal = get_request_principal(request) or {}
+
+    _audit_log_repository.create_log(
+        user_id=principal.get("id"),
+        user_email=principal.get("email"),
+        user_name=principal.get("name"),
+        organization_id=organization_id,
+        event_type="onboarding",
+        action="update",
+        entity_type="onboarding",
+        entity_id=str(onboarding_id),
+        status="success",
+        details={
+            "application_id": str(onboarding.application_id),
+            "previous_status": getattr(onboarding, "status", None),
+            "new_status": (
+                payload.status
+                if payload.status is not None
+                else getattr(onboarding, "status", None)
+            ),
+        },
+    )
 
     return {
         "onboarding": updated.__dict__

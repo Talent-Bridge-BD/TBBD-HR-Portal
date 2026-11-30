@@ -1,9 +1,8 @@
-import logo from './assets/branding/talent-bridge-bd-logo.png'
-import workplaceHubBanner from './assets/images/hubbanner.jpeg'
 import { useEffect, useState } from 'react'
 
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
+import WorkplaceHub from './components/WorkplaceHub'
 
 import Dashboard from './pages/Dashboard'
 import MyProfile from './pages/MyProfile'
@@ -58,20 +57,14 @@ import EmployerAccessRequest from './pages/EmployerAccessRequest'
 
 const placeholderPages = {}
 
-const STAFF_LOGIN_URL =
-  '/.auth/login/aad?post_login_redirect_uri=%2F%3Fportal%3D1'
-
+const STAFF_LOGIN_URL = '/.auth/login/aad?post_login_redirect_uri=%2F%3Fportal%3D1'
 
 const EMPLOYER_LOGIN_URL =
   'https://employer.talentbridgebd.com/.auth/login/TBBDEmployerExternalID'
 
-const CANDIDATE_LOGIN_URL = import.meta.env.DEV
-  ? '/?authMode=candidate'
-  : '/.auth/login/TBBDCandidateExternalID?post_login_redirect_uri=%2F%3FauthMode%3Dcandidate'
+const CANDIDATE_LOGIN_URL = '/.auth/login/TBBDCandidateExternalID?post_login_redirect_uri=%2F%3FauthMode%3Dcandidate'
 
-const CANDIDATE_REGISTRATION_URL = import.meta.env.DEV
-  ? '/?authMode=candidate&registration=1'
-  : '/.auth/login/TBBDCandidateExternalID?prompt=create&post_login_redirect_uri=%2F%3FauthMode%3Dcandidate%26registration%3D1'
+const CANDIDATE_REGISTRATION_URL = '/.auth/login/TBBDCandidateExternalID?prompt=create&post_login_redirect_uri=%2F%3FauthMode%3Dcandidate%26registration%3D1'
 
 const PORTAL_ROLES = [
   'Administrator',
@@ -94,6 +87,7 @@ export default function App() {
   const [auth, setAuth] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [authError, setAuthError] = useState('')
+
 
   useEffect(() => {
     let mounted = true
@@ -180,210 +174,34 @@ export default function App() {
   }
 
   if (!auth?.authenticated && !isCandidateMode) {
-    const hubCards = [
-      {
-        id: 'candidate-access',
-        title: 'Candidate Sign In',
-        category: 'For Job Seekers',
-        description: 'Sign in to access your candidate profile and recruitment journey.',
-        cta: 'Candidate Sign In',
-        icon: 'candidate',
-        theme: 'blue',
-        href: CANDIDATE_LOGIN_URL,
-      },
-      {
-        id: 'registration-access',
-        title: 'New Candidate Registration',
-        category: 'New Candidates',
-        description: 'Create your profile and begin your recruitment journey.',
-        cta: 'Register Candidate',
-        icon: 'plus',
-        theme: 'green',
-        href: CANDIDATE_REGISTRATION_URL,
-      },
-      {
-        id: 'employer-access',
-        title: 'Employer Access & Sign In',
-        category: 'For Employers',
-        description: 'Manage job postings, candidate reviews, and workforce access.',
-        cta: 'Request Access',
-        icon: 'briefcase',
-        theme: 'purple',
-        href: '/employer-access-request',
-      },
-      {
-        id: 'staff-access',
-        title: (
-          <>
-            <span className="staff-card-title-line">Staff & Administrator</span>
-            <span className="staff-card-title-line">Sign In</span>
-          </>
-        ),
-        category: 'Authorized Personnel',
-        description: 'Sign in with your Microsoft work account.',
-        cta: 'Sign in with Microsoft',
-        icon: 'logo',
-        theme: 'orange',
-        href: STAFF_LOGIN_URL,
-      },
-    ]
-
     return (
-      <div className="workplace-hub-shell">
-        <header className="workplace-hub-header">
-          <a className="workplace-hub-brand" href="/" aria-label="Talent Bridge BD home">
-            <img src={logo} alt="Talent Bridge BD" />
-            <span className="workplace-hub-brand-copy">
-              <strong>TALENT BRIDGE BD</strong>
-              <small>Connecting Talent • Building Tomorrow</small>
-            </span>
-          </a>
-
-          <nav className="workplace-hub-nav" aria-label="Main navigation">
-            <a href="#candidate-access">Candidates</a>
-            <a href="#employer-access">Employers</a>
-            <a href="#about-tbbd">About TBBD</a>
-          </nav>
-        </header>
-
-        <main className="workplace-hub-main">
-          <section className="workplace-hub-hero" aria-labelledby="workplace-hub-title">
-            <img
-              className="workplace-hub-hero-image"
-              src={workplaceHubBanner}
-              alt=""
-            />
-            <div className="workplace-hub-hero-overlay">
-              <h1 id="workplace-hub-title">Welcome to the TBBD Workplace Hub</h1>
-              <h2>Talent, Employers and HR Operations<br />All in One Place</h2>
-              <span className="workplace-hub-hero-accent" />
-              <p>Secure Access. Seamless Experience.</p>
-            </div>
-          </section>
-
-          <section className="workplace-hub-access" aria-label="Workplace access options">
-            <div className="workplace-hub-grid">
-              {hubCards.map((card) => {
-                const isEmployerCard = card.id === 'employer-access'
-                const CardWrapper = isEmployerCard ? 'div' : 'a'
-
-                return (
-                  <CardWrapper
-                  key={card.id}
-                  id={card.id}
-                  href={isEmployerCard ? undefined : card.href}
-                  onClick={(event) => {
-                    if (
-                      import.meta.env.DEV &&
-                      ['candidate-access', 'registration-access'].includes(card.id)
-                    ) {
-                      event.preventDefault()
-                      const startCandidateFlow =
-                        card.id === 'registration-access'
-                          ? candidateRegister
-                          : candidateSignIn
-
-                      startCandidateFlow().catch((error) => {
-                        console.error('Candidate sign-in failed:', error)
-                        setAuthError(
-                          error?.message || 'Candidate sign-in failed.'
-                        )
-                      })
-                      return
-                    }
-
-                    if (import.meta.env.DEV && card.id === 'staff-access') {
-                      event.preventDefault()
-                      signIn().catch((error) => {
-                        console.error('Local Microsoft sign-in failed:', error)
-                        setAuthError(
-                          error?.message || 'Unable to start Microsoft sign-in.'
-                        )
-                      })
-                    }
-                  }}
-                  className={`workplace-hub-card workplace-hub-card--${card.theme}`}
-                >
-                  <span className="workplace-hub-card-icon" aria-hidden="true">
-                    {card.icon === 'candidate' && (
-                      <svg viewBox="0 0 64 64" role="presentation">
-                        <circle cx="32" cy="21" r="11" fill="currentColor" />
-                        <path d="M12 55c0-12 8-19 20-19s20 7 20 19v2H12z" fill="currentColor" />
-                      </svg>
-                    )}
-                    {card.icon === 'plus' && (
-                      <svg viewBox="0 0 64 64" role="presentation">
-                        <path d="M32 12v40M12 32h40" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" />
-                      </svg>
-                    )}
-                    {card.icon === 'briefcase' && (
-                      <svg viewBox="0 0 64 64" role="presentation">
-                        <rect x="9" y="22" width="46" height="31" rx="5" fill="none" stroke="currentColor" strokeWidth="5" />
-                        <path d="M23 22v-7h18v7M9 34c13 8 33 8 46 0M28 34h8" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    )}
-                    {card.icon === 'logo' && (
-                      <svg viewBox="0 0 64 64" role="img" aria-label="Microsoft">
-                        <rect x="4" y="4" width="26" height="26" fill="#F25022" />
-                        <rect x="34" y="4" width="26" height="26" fill="#7FBA00" />
-                        <rect x="4" y="34" width="26" height="26" fill="#00A4EF" />
-                        <rect x="34" y="34" width="26" height="26" fill="#FFB900" />
-                      </svg>
-                    )}
-                  </span>
-
-                  <span className="workplace-hub-card-divider" />
-
-                  {isEmployerCard ? (
-                    <div className="workplace-hub-card-main">
-                      <div className="workplace-hub-card-content">
-                        <strong>{card.title}</strong>
-                        <span className="workplace-hub-card-category">{card.category}</span>
-                        <span className="workplace-hub-card-description">
-                          {card.description}
-                        </span>
-                      </div>
-
-                      <div className="workplace-hub-card-actions">
-                        <a className="workplace-hub-card-cta" href={EMPLOYER_LOGIN_URL}>
-                          Employer Sign In <span aria-hidden="true">→</span>
-                        </a>
-                        <a className="workplace-hub-card-cta" href={card.href}>
-                          Request Access <span aria-hidden="true">→</span>
-                        </a>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="workplace-hub-card-content">
-                        <strong>{card.title}</strong>
-                        <span className="workplace-hub-card-category">{card.category}</span>
-                        <span className="workplace-hub-card-description">
-                          {card.description}
-                        </span>
-                      </span>
-                      <span className="workplace-hub-card-cta">
-                        {card.cta} <span aria-hidden="true">→</span>
-                      </span>
-                    </>
-                  )}
-                  </CardWrapper>
-                  )
-                  })}
-            </div>
-          </section>
-
-          <p className="workplace-hub-notice" id="about-tbbd">
-            Access is granted based on assigned permissions.
-          </p>
-        </main>
-
-        <footer className="workplace-hub-footer">
-          © Talent Bridge BD. All Rights Reserved.
-        </footer>
-      </div>
+      <WorkplaceHub
+        staffLoginUrl={STAFF_LOGIN_URL}
+        employerLoginUrl={EMPLOYER_LOGIN_URL}
+        candidateLoginUrl={CANDIDATE_LOGIN_URL}
+        candidateRegistrationUrl={CANDIDATE_REGISTRATION_URL}
+        onCandidateSignIn={() => {
+          candidateSignIn().catch((error) => {
+            console.error('Candidate sign-in failed:', error)
+            setAuthError(error?.message || 'Candidate sign-in failed.')
+          })
+        }}
+        onCandidateRegister={() => {
+          candidateRegister().catch((error) => {
+            console.error('Candidate registration failed:', error)
+            setAuthError(error?.message || 'Candidate registration failed.')
+          })
+        }}
+        onStaffSignIn={() => {
+          signIn().catch((error) => {
+            console.error('Local Microsoft sign-in failed:', error)
+            setAuthError(error?.message || 'Unable to start Microsoft sign-in.')
+          })
+        }}
+      />
     )
   }
+
   if (!auth?.authenticated && isCandidateMode) {
     return (
       <div className="app-shell">
@@ -503,6 +321,8 @@ export default function App() {
     'Administration Employers': <AdministrationEmployers auth={auth} />,
     'Employer Access Requests': <EmployerAccessRequests />,
     'Candidate Approvals': <CandidateApprovals />,
+    'employer-access-requests': <EmployerAccessRequests />,
+    'candidate-approvals': <CandidateApprovals />,
     organizations: <OrganizationManagement onNavigate={setActivePage} />,
     users: <UserManagement auth={auth} />,
     roles: <RolesManagement />,

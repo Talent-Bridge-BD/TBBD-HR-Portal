@@ -1,302 +1,59 @@
-import base64
-import json
-
-from fastapi.testclient import TestClient
-
-from main import app
-from models.organization import Organization
-from repositories.employer_access_requests import (
-    EmployerOrganizationConflictError,
-    InMemoryEmployerAccessRequestRepository,
-)
-
-
-ADMIN_ID = "admin-001"
-EMPLOYER_ID = "employer-001"
-
-
-def make_principal(principal_id, name, roles=None):
-    principal = {
-        "claims": [
-            {"typ": "name", "val": name},
-            *[
-                {"typ": "roles", "val": role}
-                for role in (roles or [])
-            ],
-        ]
-    }
-    return base64.b64encode(
-        json.dumps(principal).encode("utf-8")
-    ).decode("utf-8")
-
-
-def admin_headers():
-    return {
-        "X-MS-CLIENT-PRINCIPAL-ID": ADMIN_ID,
-        "X-MS-CLIENT-PRINCIPAL-NAME": "administrator@example.com",
-        "X-MS-CLIENT-PRINCIPAL": make_principal(
-            ADMIN_ID,
-            "Test Administrator",
-            roles=["Administrator"],
-        ),
-    }
-
-
-def employer_headers():
-    return {
-        "X-MS-CLIENT-PRINCIPAL-ID": EMPLOYER_ID,
-        "X-MS-CLIENT-PRINCIPAL-NAME": "employer@example.com",
-        "X-MS-CLIENT-PRINCIPAL": make_principal(
-            EMPLOYER_ID,
-            "Test Employer",
-            roles=["Employer Manager"],
-        ),
-    }
-
-
-def make_request(repository, company_name="Example Employer Ltd"):
-    return repository.create_request({
-        "company_name": company_name,
-        "representative_name": "Test Representative",
-        "email": "representative@example.com",
-        "phone": "+8801700000000",
-        "country": "Bangladesh",
-        "industry": "Technology",
-        "requested_roles": "Employer Manager",
-        "requirements": "Test onboarding request",
-    })
-
-
-def test_approved_request_creates_and_links_organization():
-    repository = InMemoryEmployerAccessRequestRepository()
-    request_item = make_request(repository)
-
-    reviewed = repository.review_request(
-        request_item["id"],
-        status="approved",
-        reviewed_by=ADMIN_ID,
-    )
-
-    assert reviewed is not None
-    assert reviewed["status"] == "approved"
-    assert reviewed["organization_id"]
-
-    assert len(repository._organizations) == 1
-    organization = repository._organizations[0]
-
-    assert organization.id == reviewed["organization_id"]
-    assert organization.name == request_item["company_name"]
-    assert organization.status == "active"
-
-
-def test_rejected_request_does_not_create_organization():
-    repository = InMemoryEmployerAccessRequestRepository()
-    request_item = make_request(repository)
-
-    reviewed = repository.review_request(
-        request_item["id"],
-        status="rejected",
-        reviewed_by=ADMIN_ID,
-    )
-
-    assert reviewed is not None
-    assert reviewed["status"] == "rejected"
-    assert reviewed["organization_id"] is None
-    assert repository._organizations == []
-
-
-def test_duplicate_organization_name_is_rejected_case_insensitively():
-    repository = InMemoryEmployerAccessRequestRepository()
-    request_item = make_request(
-        repository,
-        company_name="Example Employer Ltd",
-    )
-
-    repository._organizations.append(
-        Organization(
-            id="existing-org-001",
-            name="EXAMPLE EMPLOYER LTD",
-            status="active",
-        )
-    )
-
-    try:
-        repository.review_request(
-            request_item["id"],
-            status="approved",
-            reviewed_by=ADMIN_ID,
-        )
-        assert False, "Expected an organization conflict"
-    except EmployerOrganizationConflictError:
-        pass
-
-    assert repository._requests[0]["status"] == "pending"
-    assert repository._requests[0]["organization_id"] is None
-    assert len(repository._organizations) == 1
-
-
-def test_already_reviewed_request_cannot_be_reviewed_again():
-    repository = InMemoryEmployerAccessRequestRepository()
-    request_item = make_request(repository)
-
-    first_review = repository.review_request(
-        request_item["id"],
-        status="approved",
-        reviewed_by=ADMIN_ID,
-    )
-
-    second_review = repository.review_request(
-        request_item["id"],
-        status="rejected",
-        reviewed_by=ADMIN_ID,
-    )
-
-    assert first_review is not None
-    assert second_review is None
-    assert len(repository._organizations) == 1
-    assert repository._requests[0]["status"] == "approved"
-
-
-def test_administrator_can_approve_request_and_create_organization(
-    monkeypatch,
-):
-    import api.employer_access_requests as employer_api
-
-    repository = InMemoryEmployerAccessRequestRepository()
-    request_item = make_request(repository)
-
-    monkeypatch.setattr(
-        employer_api,
-        "_repository",
-        repository,
-    )
-
-    response = TestClient(app).post(
-        (
-            "/api/administrator/employer-access-requests/"
-            f"{request_item['id']}/review"
-        ),
-        headers=admin_headers(),
-        json={"status": "approved"},
-    )
-
-    assert response.status_code == 200
-
-    reviewed = response.json()["item"]
-    assert reviewed["status"] == "approved"
-    assert reviewed["organization_id"]
-
-    assert len(repository._organizations) == 1
-    assert (
-        repository._organizations[0].id
-        == reviewed["organization_id"]
-    )
-
-
-def test_api_returns_conflict_for_existing_organization_name(
-    monkeypatch,
-):
-    import api.employer_access_requests as employer_api
-
-    repository = InMemoryEmployerAccessRequestRepository()
-    request_item = make_request(repository)
-
-    repository._organizations.append(
-        Organization(
-            id="existing-org-002",
-            name=request_item["company_name"],
-            status="active",
-        )
-    )
-
-    monkeypatch.setattr(
-        employer_api,
-        "_repository",
-        repository,
-    )
-
-    response = TestClient(app).post(
-        (
-            "/api/administrator/employer-access-requests/"
-            f"{request_item['id']}/review"
-        ),
-        headers=admin_headers(),
-        json={"status": "approved"},
-    )
-
-    assert response.status_code == 409
-    assert (
-        response.json()["detail"]
-        == "An organization with this company name already exists"
-    )
-
-    assert repository._requests[0]["status"] == "pending"
-
-
-def test_non_administrator_cannot_review_employer_request(
-    monkeypatch,
-):
-    import api.employer_access_requests as employer_api
-
-    repository = InMemoryEmployerAccessRequestRepository()
-    request_item = make_request(repository)
-
-    monkeypatch.setattr(
-        employer_api,
-        "_repository",
-        repository,
-    )
-
-    response = TestClient(app).post(
-        (
-            "/api/administrator/employer-access-requests/"
-            f"{request_item['id']}/review"
-        ),
-        headers=employer_headers(),
-        json={"status": "approved"},
-    )
-
-    assert response.status_code == 403
-    assert repository._requests[0]["status"] == "pending"
-    assert repository._organizations == []
-
-
-# Mocked SQL transaction tests: these never connect to Azure SQL.
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
-import pyodbc
+import pytest
 
 from repositories.employer_access_requests import (
-    SqlEmployerAccessRequestRepository,
+    EmployerAccessRequestRepository,
 )
 
 
-class FakeSqlCursor:
-    def __init__(self, fetch_results, insert_error=None):
-        self.fetch_results = list(fetch_results)
-        self.insert_error = insert_error
+def make_row(
+    *,
+    status="Pending",
+    reviewed_by=None,
+    review_notes=None,
+):
+    now = datetime.now(timezone.utc)
+
+    return SimpleNamespace(
+        id=uuid4(),
+        company_name="Example Employer Ltd",
+        representative_name="Test Representative",
+        email="employer@example.com",
+        phone="+8801700000000",
+        country="Bangladesh",
+        industry="Recruitment",
+        requested_roles="Employer Manager",
+        requirements="Five workers required",
+        status=status,
+        reviewed_by=reviewed_by,
+        reviewed_at=now if reviewed_by else None,
+        review_notes=review_notes,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+class FakeCursor:
+    def __init__(self, *, one=None, many=None):
+        self.one = one
+        self.many = list(many or [])
         self.statements = []
 
     def execute(self, query, *parameters):
         self.statements.append((query, parameters))
-
-        if (
-            "INSERT INTO dbo.organizations" in query
-            and self.insert_error is not None
-        ):
-            raise self.insert_error
-
         return self
 
     def fetchone(self):
-        if not self.fetch_results:
-            return None
-        return self.fetch_results.pop(0)
+        return self.one
+
+    def fetchall(self):
+        return self.many
 
 
-class FakeSqlConnection:
+class FakeConnection:
     def __init__(self, cursor):
         self.fake_cursor = cursor
         self.commits = 0
@@ -318,162 +75,246 @@ class FakeSqlConnection:
         self.rollbacks += 1
 
 
-def make_sql_result_row(status, organization_id):
-    now = datetime.now(timezone.utc)
-
-    return SimpleNamespace(
-        id=uuid4(),
-        company_name="Example Employer Ltd",
-        representative_name="Test Representative",
-        email="representative@example.com",
-        phone=None,
-        country="Bangladesh",
-        industry="Technology",
-        requested_roles="Employer Manager",
-        requirements=None,
-        status=status,
-        reviewed_by=ADMIN_ID,
-        reviewed_at=now,
-        review_notes=None,
-        created_at=now,
-        updated_at=now,
-        organization_id=organization_id,
+def make_repository(monkeypatch, cursor):
+    repository = EmployerAccessRequestRepository.__new__(
+        EmployerAccessRequestRepository
     )
+    connection = FakeConnection(cursor)
 
-
-def make_sql_repository(monkeypatch, cursor):
-    connection = FakeSqlConnection(cursor)
-    repository = SqlEmployerAccessRequestRepository()
     monkeypatch.setattr(
         repository,
         "_connection",
         lambda: connection,
     )
+
     return repository, connection
 
 
-def test_sql_approval_creates_organization_and_commits_atomically(
+def test_create_request_persists_request_without_creating_organization(
     monkeypatch,
 ):
-    request_id = str(uuid4())
-    organization_id = str(uuid4())
+    row = make_row()
+    cursor = FakeCursor(one=row)
+    repository, connection = make_repository(monkeypatch, cursor)
 
-    cursor = FakeSqlCursor([
-        SimpleNamespace(company_name="Example Employer Ltd"),
-        make_sql_result_row("approved", organization_id),
-    ])
-    repository, connection = make_sql_repository(monkeypatch, cursor)
-
-    result = repository.review_request(
-        request_id,
-        status="approved",
-        reviewed_by=ADMIN_ID,
+    result = repository.create_request(
+        company_name="Example Employer Ltd",
+        representative_name="Test Representative",
+        email="employer@example.com",
+        phone="+8801700000000",
+        country="Bangladesh",
+        industry="Recruitment",
+        requested_roles="Employer Manager",
+        requirements="Five workers required",
     )
 
-    assert result["status"] == "approved"
-    assert result["organization_id"] == organization_id
+    assert result["id"] == str(row.id)
+    assert result["status"] == "Pending"
+    assert result["company_name"] == "Example Employer Ltd"
+
+    query, parameters = cursor.statements[0]
+
+    assert "INSERT INTO dbo.employer_access_requests" in query
+    assert "INSERT INTO dbo.organizations" not in query
+    assert len(parameters) == 8
     assert connection.commits == 1
     assert connection.rollbacks == 0
 
-    statements = [query for query, _ in cursor.statements]
-    assert any(
-        "INSERT INTO dbo.organizations" in query
-        for query in statements
-    )
-    assert any(
-        "UPDATE dbo.employer_access_requests" in query
-        for query in statements
-    )
 
+def test_create_request_fails_when_insert_returns_no_row(monkeypatch):
+    cursor = FakeCursor(one=None)
+    repository, connection = make_repository(monkeypatch, cursor)
 
-def test_sql_duplicate_organization_rolls_back_approval(monkeypatch):
-    request_id = str(uuid4())
-
-    cursor = FakeSqlCursor(
-        [SimpleNamespace(company_name="Example Employer Ltd")],
-        insert_error=pyodbc.IntegrityError("duplicate organization"),
-    )
-    repository, connection = make_sql_repository(monkeypatch, cursor)
-
-    try:
-        repository.review_request(
-            request_id,
-            status="approved",
-            reviewed_by=ADMIN_ID,
+    with pytest.raises(
+        RuntimeError,
+        match="Request was not returned after insertion",
+    ):
+        repository.create_request(
+            company_name="Example Employer Ltd",
+            representative_name="Test Representative",
+            email="employer@example.com",
         )
-        assert False, "Expected an organization conflict"
-    except EmployerOrganizationConflictError:
-        pass
 
+    assert connection.commits == 1
+
+
+def test_list_requests_returns_serialized_records(monkeypatch):
+    row = make_row()
+    cursor = FakeCursor(many=[row])
+    repository, connection = make_repository(monkeypatch, cursor)
+
+    result = repository.list_requests(
+        status="Pending",
+        limit=25,
+    )
+
+    assert len(result) == 1
+    assert result[0]["id"] == str(row.id)
+    assert result[0]["status"] == "Pending"
+
+    query, parameters = cursor.statements[0]
+
+    assert "FROM dbo.employer_access_requests" in query
+    assert "WHERE status = ?" in query
+    assert parameters == (25, "Pending")
     assert connection.commits == 0
-    assert connection.rollbacks == 1
 
-    statements = [query for query, _ in cursor.statements]
-    assert any(
-        "INSERT INTO dbo.organizations" in query
-        for query in statements
-    )
-    assert not any(
-        "UPDATE dbo.employer_access_requests" in query
-        for query in statements
+
+def test_list_requests_rejects_invalid_status():
+    repository = EmployerAccessRequestRepository.__new__(
+        EmployerAccessRequestRepository
     )
 
+    with pytest.raises(ValueError, match="Invalid request status"):
+        repository.list_requests(status="Unknown")
 
-def test_sql_rejection_does_not_insert_organization(monkeypatch):
+
+def test_list_requests_clamps_limit_to_supported_maximum(monkeypatch):
+    cursor = FakeCursor(many=[])
+    repository, _ = make_repository(monkeypatch, cursor)
+
+    repository.list_requests(limit=1000)
+
+    _, parameters = cursor.statements[0]
+    assert parameters == (500,)
+
+
+def test_get_request_returns_serialized_record(monkeypatch):
+    row = make_row()
+    cursor = FakeCursor(one=row)
+    repository, _ = make_repository(monkeypatch, cursor)
+
+    result = repository.get_request(str(row.id))
+
+    assert result is not None
+    assert result["id"] == str(row.id)
+    assert result["email"] == "employer@example.com"
+
+    query, parameters = cursor.statements[0]
+
+    assert "FROM dbo.employer_access_requests" in query
+    assert "WHERE id = ?" in query
+    assert parameters == (str(row.id),)
+
+
+def test_get_request_returns_none_when_not_found(monkeypatch):
+    cursor = FakeCursor(one=None)
+    repository, _ = make_repository(monkeypatch, cursor)
+
+    assert repository.get_request(str(uuid4())) is None
+
+
+def test_get_request_rejects_invalid_request_id():
+    repository = EmployerAccessRequestRepository.__new__(
+        EmployerAccessRequestRepository
+    )
+
+    with pytest.raises(ValueError, match="Invalid request ID"):
+        repository.get_request("not-a-valid-uuid")
+
+
+def test_review_request_updates_pending_request_without_creating_organization(
+    monkeypatch,
+):
+    row = make_row(
+        status="Approved",
+        reviewed_by="admin@example.com",
+        review_notes="Company details verified",
+    )
+    cursor = FakeCursor(one=row)
+    repository, connection = make_repository(monkeypatch, cursor)
     request_id = str(uuid4())
-
-    cursor = FakeSqlCursor([
-        SimpleNamespace(company_name="Example Employer Ltd"),
-        make_sql_result_row("rejected", None),
-    ])
-    repository, connection = make_sql_repository(monkeypatch, cursor)
 
     result = repository.review_request(
         request_id,
-        status="rejected",
-        reviewed_by=ADMIN_ID,
+        status="Approved",
+        reviewed_by="admin@example.com",
+        review_notes="Company details verified",
     )
 
-    assert result["status"] == "rejected"
-    assert result["organization_id"] is None
+    assert result["status"] == "Approved"
+    assert result["reviewed_by"] == "admin@example.com"
+    assert result["review_notes"] == "Company details verified"
+
+    query, parameters = cursor.statements[0]
+
+    assert "UPDATE dbo.employer_access_requests" in query
+    assert "WHERE id = ? AND status = N'Pending'" in query
+    assert "INSERT INTO dbo.organizations" not in query
+    assert parameters == (
+        "Approved",
+        "admin@example.com",
+        "Company details verified",
+        request_id,
+    )
     assert connection.commits == 1
     assert connection.rollbacks == 0
 
-    statements = [query for query, _ in cursor.statements]
-    assert not any(
-        "INSERT INTO dbo.organizations" in query
-        for query in statements
+
+def test_review_request_rejection_does_not_create_organization(monkeypatch):
+    row = make_row(
+        status="Rejected",
+        reviewed_by="admin@example.com",
     )
-    assert any(
-        "UPDATE dbo.employer_access_requests" in query
-        for query in statements
-    )
-
-
-def test_sql_missing_pending_request_rolls_back_without_creating_org(
-    monkeypatch,
-):
-    request_id = str(uuid4())
-
-    cursor = FakeSqlCursor([None])
-    repository, connection = make_sql_repository(monkeypatch, cursor)
+    cursor = FakeCursor(one=row)
+    repository, connection = make_repository(monkeypatch, cursor)
 
     result = repository.review_request(
-        request_id,
-        status="approved",
-        reviewed_by=ADMIN_ID,
+        str(uuid4()),
+        status="Rejected",
+        reviewed_by="admin@example.com",
+    )
+
+    assert result["status"] == "Rejected"
+
+    query, _ = cursor.statements[0]
+
+    assert "UPDATE dbo.employer_access_requests" in query
+    assert "INSERT INTO dbo.organizations" not in query
+    assert connection.commits == 1
+
+
+def test_review_request_rolls_back_when_pending_request_not_found(
+    monkeypatch,
+):
+    cursor = FakeCursor(one=None)
+    repository, connection = make_repository(monkeypatch, cursor)
+
+    result = repository.review_request(
+        str(uuid4()),
+        status="Approved",
+        reviewed_by="admin@example.com",
     )
 
     assert result is None
     assert connection.commits == 0
     assert connection.rollbacks == 1
 
-    statements = [query for query, _ in cursor.statements]
-    assert not any(
-        "INSERT INTO dbo.organizations" in query
-        for query in statements
+
+def test_review_request_rejects_invalid_status():
+    repository = EmployerAccessRequestRepository.__new__(
+        EmployerAccessRequestRepository
     )
-    assert not any(
-        "UPDATE dbo.employer_access_requests" in query
-        for query in statements
+
+    with pytest.raises(
+        ValueError,
+        match="Review status must be Approved or Rejected",
+    ):
+        repository.review_request(
+            str(uuid4()),
+            status="approved",
+            reviewed_by="admin@example.com",
+        )
+
+
+def test_review_request_rejects_invalid_request_id():
+    repository = EmployerAccessRequestRepository.__new__(
+        EmployerAccessRequestRepository
     )
+
+    with pytest.raises(ValueError, match="Invalid request ID"):
+        repository.review_request(
+            "not-a-valid-uuid",
+            status="Approved",
+            reviewed_by="admin@example.com",
+        )

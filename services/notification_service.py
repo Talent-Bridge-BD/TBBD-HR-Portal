@@ -21,16 +21,7 @@ class NotificationService:
 
     def __init__(self):
         self.repository = AdministratorNotificationRepository()
-
-        connection_string = (
-            os.getenv("AZURE_COMMUNICATION_CONNECTION_STRING")
-            or os.getenv("ACS_EMAIL_CONNECTION_STRING")
-        )
-        self.email_client = (
-            EmailClient.from_connection_string(connection_string)
-            if connection_string
-            else None
-        )
+        self.email_client = None
 
 
     def send_notification(
@@ -40,13 +31,6 @@ class NotificationService:
         subject_data: dict | None = None,
     ):
 
-        if self.email_client is None:
-            raise RuntimeError(
-                "Email notifications are unavailable: configure "
-                "AZURE_COMMUNICATION_CONNECTION_STRING or "
-                "ACS_EMAIL_CONNECTION_STRING"
-            )
-
         templates = self.repository.list_templates()
 
         template = next(
@@ -54,24 +38,39 @@ class NotificationService:
                 item
                 for item in templates
                 if item["event_type"] == event_type
+                and item["is_active"]
             ),
             None,
         )
 
         if not template:
             raise ValueError(
-                f"No notification template found for {event_type}"
+                f"No active notification template found for {event_type}"
             )
 
+        import html as html_module
+        import re
 
         subject = template["subject"]
+        html_body = template.get("html_body") or ""
 
         if subject_data:
             for key, value in subject_data.items():
-                subject = subject.replace(
-                    "{{" + key + "}}",
-                    str(value),
+                placeholder = "{{" + key + "}}"
+                value_text = str(value)
+                subject = subject.replace(placeholder, value_text)
+                html_body = html_body.replace(
+                    placeholder,
+                    html_module.escape(value_text),
                 )
+
+        plain_text = re.sub(
+            r"\s+",
+            " ",
+            html_module.unescape(
+                re.sub(r"<[^>]+>", " ", html_body)
+            ),
+        ).strip() or subject
 
 
         delivery_log = self.repository.create_delivery_log(
@@ -81,11 +80,26 @@ class NotificationService:
             notification_id=None,
         )
 
+        final_status = "PENDING"
+
         try:
             sender = EMAIL_SENDERS.get(
                 event_type,
                 EMAIL_SENDERS["DEFAULT"],
             )
+
+            if self.email_client is None:
+                connection_string = (
+                    os.getenv("AZURE_COMMUNICATION_CONNECTION_STRING")
+                    or os.getenv("ACS_EMAIL_CONNECTION_STRING")
+                )
+                if not connection_string:
+                    raise ValueError(
+                        "AZURE_COMMUNICATION_CONNECTION_STRING missing"
+                    )
+                self.email_client = EmailClient.from_connection_string(
+                    connection_string
+                )
 
             poller = self.email_client.begin_send(
                 {
@@ -99,7 +113,8 @@ class NotificationService:
                     },
                     "content": {
                         "subject": subject,
-                        "plainText": subject,
+                        "plainText": plain_text,
+                        "html": html_body,
                     },
                 }
             )
@@ -109,11 +124,13 @@ class NotificationService:
             print(f"[ACS EMAIL] {result}")
 
             if result["status"] == "Succeeded":
+                final_status = "SENT"
                 self.repository.update_delivery_status(
                     delivery_log["id"],
                     "SENT",
                 )
             else:
+                final_status = "FAILED"
                 self.repository.update_delivery_status(
                     delivery_log["id"],
                     "FAILED",
@@ -121,6 +138,7 @@ class NotificationService:
                 )
 
         except Exception as email_error:
+            final_status = "FAILED"
             print(f"[ACS EMAIL ERROR] {email_error}")
 
             self.repository.update_delivery_status(
@@ -129,4 +147,7 @@ class NotificationService:
                 str(email_error),
             )
 
-        return delivery_log
+        return {
+            **delivery_log,
+            "status": final_status,
+        }

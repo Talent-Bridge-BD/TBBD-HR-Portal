@@ -31,6 +31,9 @@ ENTRA_JWKS_URL = (
 
 # Separate trust configuration for the TBBD External ID candidate tenant.
 CANDIDATE_EXTERNAL_TENANT_ID = "c8573333-aad0-4a28-8e40-c20e17989f61"
+
+# Backward-compatible name used by main.py for the shared external tenant.
+TBBD_EXTERNAL_ID_TENANT_ID = CANDIDATE_EXTERNAL_TENANT_ID
 CANDIDATE_EXTERNAL_CLIENT_ID = "f9ba8736-f7fa-4553-a305-5b187f0c4152"
 CANDIDATE_EXTERNAL_SCOPE = "access_as_user"
 
@@ -499,23 +502,35 @@ def has_external_employer_manager_group(
     )
 
 
+
 def get_request_principal(request: Request) -> Optional[dict]:
     """
-    Resolve the authenticated Microsoft Entra principal.
+    Resolve the authenticated identity without mixing authentication sessions.
 
-    Production:
-        Azure App Service Easy Auth headers.
+    A supplied Authorization header is authoritative:
+    - Candidate External ID tokens use the dedicated candidate validator.
+    - Workforce tokens use the workforce Entra validator.
+    - Invalid or unsupported bearer tokens are rejected.
+    - A supplied Authorization header never falls back to Easy Auth.
 
-    Local development:
-        Microsoft Entra Bearer access token.
+    Easy Auth is used only when no Authorization header is supplied.
     """
-    easy_auth_principal = _get_easy_auth_principal(request)
+    authorization = request.headers.get("Authorization")
 
-    if easy_auth_principal is not None:
-        return easy_auth_principal
+    if authorization is not None:
+        scheme, separator, token = authorization.partition(" ")
 
-    candidate_principal = _get_candidate_external_id_principal(request)
-    if candidate_principal is not None:
-        return candidate_principal
+        if (
+            scheme.lower() != "bearer"
+            or not separator
+            or not token.strip()
+        ):
+            return None
 
-    return _get_entra_principal(request)
+        candidate_principal = _get_candidate_external_id_principal(request)
+        if candidate_principal is not None:
+            return candidate_principal
+
+        return _get_entra_principal(request)
+
+    return _get_easy_auth_principal(request)
