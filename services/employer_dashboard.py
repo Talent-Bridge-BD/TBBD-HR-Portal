@@ -1,5 +1,9 @@
 from repositories.employer_dashboard import EmployerDashboardRepository
-from services.authorization import AuthorizationContext, has_any_role
+from services.authorization import (
+    AuthorizationContext,
+    has_any_role,
+    require_organization_access,
+)
 
 
 class EmployerDashboardService:
@@ -10,11 +14,22 @@ class EmployerDashboardService:
         self,
         context: AuthorizationContext,
         employer_name: str,
+        organization_id: str,
     ):
-        if not has_any_role(context, {"Employer Manager", "HR Manager", "Administrator"}):
+        if not has_any_role(
+            context,
+            {"Employer Manager", "HR Manager", "Administrator"},
+        ):
             raise PermissionError("Required employer portal role")
+
+        organization_id = str(organization_id or "").strip()
+        if not organization_id:
+            raise PermissionError("A selected organization is required")
+
+        require_organization_access(context, organization_id)
 
         return self.repository.get_dashboard(
             context=context,
             employer_name=employer_name,
+            organization_id=organization_id,
         )
