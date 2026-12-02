@@ -22,6 +22,7 @@ class EmployerDashboardRepository(ABC):
         self,
         context: AuthorizationContext,
         employer_name: str,
+        organization_id: str,
     ) -> EmployerDashboard:
         raise NotImplementedError
 
@@ -34,6 +35,7 @@ class InMemoryEmployerDashboardRepository(EmployerDashboardRepository):
         self,
         context: AuthorizationContext,
         employer_name: str,
+        organization_id: str,
     ) -> EmployerDashboard:
         if self.dashboard is None:
             raise RuntimeError("Employer dashboard test data has not been configured")
@@ -50,8 +52,8 @@ class SqlEmployerDashboardRepository(EmployerDashboardRepository):
     """
     Azure SQL implementation for the Employer Dashboard.
 
-    All recruitment queries are restricted to organizations contained
-    in AuthorizationContext.organization_ids.
+    All recruitment queries are restricted to the explicitly selected
+    organization. EmployerDashboardService enforces organization access.
     """
 
     SQL_ACCESS_TOKEN_ATTRIBUTE = 1256
@@ -100,72 +102,45 @@ class SqlEmployerDashboardRepository(EmployerDashboardRepository):
             },
         )
 
-    @staticmethod
-    def _organization_placeholders(organization_ids: list[str]) -> str:
-        return ", ".join("?" for _ in organization_ids)
-
     def get_dashboard(
         self,
         context: AuthorizationContext,
         employer_name: str,
+        organization_id: str,
     ) -> EmployerDashboard:
-        organization_ids = sorted(context.organization_ids)
-
-        if not organization_ids:
-            return EmployerDashboard(
-                employer_name=employer_name,
-                organization_name=None,
-                stats=EmployerDashboardStats(
-                    active_jobs=0,
-                    new_applications=0,
-                    candidates_pipeline=0,
-                    interviews_upcoming=0,
-                ),
-                pipeline=EmployerPipeline(
-                    applied=0,
-                    screening=0,
-                    interview=0,
-                    trade_test=0,
-                    medical=0,
-                    visa_processing=0,
-                    ticketing=0,
-                    onboarding=0,
-                    deployment=0,
-                    completed=0,
-                ),
-            )
-
-        placeholders = self._organization_placeholders(organization_ids)
+        organization_id = str(organization_id or "").strip()
+        if not organization_id:
+            raise ValueError("A selected organization is required")
 
         with self._connection() as connection:
             cursor = connection.cursor()
 
             cursor.execute(
-                f"""
+                """
                 SELECT COUNT(*)
                 FROM dbo.jobs
-                WHERE organization_id IN ({placeholders})
+                WHERE organization_id = CONVERT(uniqueidentifier, ?)
                   AND status = N'open'
                 """,
-                *organization_ids,
+                organization_id,
             )
             active_jobs = int(cursor.fetchone()[0])
 
             cursor.execute(
-                f"""
+                """
                 SELECT COUNT(*)
                 FROM dbo.applications AS a
                 INNER JOIN dbo.jobs AS j
                     ON j.id = a.job_id
-                WHERE j.organization_id IN ({placeholders})
+                WHERE j.organization_id = CONVERT(uniqueidentifier, ?)
                   AND a.status = N'submitted'
                 """,
-                *organization_ids,
+                organization_id,
             )
             new_applications = int(cursor.fetchone()[0])
 
             cursor.execute(
-                f"""
+                """
                 SELECT COUNT(*)
                 FROM dbo.candidates AS c
                 WHERE c.workflow_status NOT IN (N'Completed')
@@ -175,32 +150,32 @@ class SqlEmployerDashboardRepository(EmployerDashboardRepository):
                     INNER JOIN dbo.jobs AS j
                         ON j.id = a.job_id
                     WHERE a.candidate_id = c.id
-                      AND j.organization_id IN ({placeholders})
+                      AND j.organization_id = CONVERT(uniqueidentifier, ?)
                       AND a.status NOT IN (N'rejected', N'withdrawn')
                   )
                 """,
-                *organization_ids,
+                organization_id,
             )
             candidates_pipeline = int(cursor.fetchone()[0])
 
             cursor.execute(
-                f"""
+                """
                 SELECT COUNT(*)
                 FROM dbo.interviews AS i
                 INNER JOIN dbo.applications AS a
                     ON a.id = i.application_id
                 INNER JOIN dbo.jobs AS j
                     ON j.id = a.job_id
-                WHERE j.organization_id IN ({placeholders})
+                WHERE j.organization_id = CONVERT(uniqueidentifier, ?)
                   AND i.status IN (N'scheduled', N'rescheduled')
                   AND i.scheduled_start >= SYSUTCDATETIME()
                 """,
-                *organization_ids,
+                organization_id,
             )
             interviews_upcoming = int(cursor.fetchone()[0])
 
             cursor.execute(
-                f"""
+                """
                 SELECT
                     c.workflow_status AS status,
                     COUNT(*) AS status_count
@@ -211,12 +186,12 @@ class SqlEmployerDashboardRepository(EmployerDashboardRepository):
                     INNER JOIN dbo.jobs AS j
                         ON j.id = a.job_id
                     WHERE a.candidate_id = c.id
-                      AND j.organization_id IN ({placeholders})
+                      AND j.organization_id = CONVERT(uniqueidentifier, ?)
                       AND a.status NOT IN (N'rejected', N'withdrawn')
                 )
                 GROUP BY c.workflow_status
                 """,
-                *organization_ids,
+                organization_id,
             )
 
             pipeline_counts = {
@@ -237,15 +212,15 @@ class SqlEmployerDashboardRepository(EmployerDashboardRepository):
                     pipeline_counts[row.status] = int(row.status_count)
 
             cursor.execute(
-                f"""
+                """
                 SELECT TOP (1)
                     o.name
                 FROM dbo.organizations AS o
-                WHERE CONVERT(nvarchar(36), o.id) IN ({placeholders})
+                WHERE o.id = CONVERT(uniqueidentifier, ?)
                   AND o.status = N'active'
                 ORDER BY o.name
                 """,
-                *organization_ids,
+                organization_id,
             )
             organization_row = cursor.fetchone()
 

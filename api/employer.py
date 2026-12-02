@@ -1,12 +1,12 @@
 import base64
 import json
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from repositories.employer_dashboard import SqlEmployerDashboardRepository
 from repositories.organization import SqlOrganizationRepository
 from repositories.external_identity import SqlExternalIdentityMappingRepository
-from services.authorization import build_authorization_context
+from services.authorization import build_authorization_context, has_any_role
 from services.local_auth import (
     TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
     TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
@@ -30,7 +30,7 @@ _service = EmployerDashboardService(_dashboard_repository)
 AUTHORIZATION_GROUPS = {
     "Administrator": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
     "HR Manager": "9a977cf0-7c9f-4024-9415-357a8a4292bc",
-    "Employer Manager": "7088ce1f-8e01-4c7c-88fd-a257721a35df",
+    "Employer Manager": "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1",
     "Candidate": "0869b2d7-2fa1-4c4a-acfd-f5370cf955a6",
 }
 
@@ -96,7 +96,10 @@ def _get_principal(request: Request) -> tuple[str, str, set[str], dict]:
     return principal_id, employer_name, roles, principal
 
 @router.get("/dashboard")
-async def get_employer_dashboard(request: Request):
+async def get_employer_dashboard(
+    request: Request,
+    organization_id: str | None = Query(default=None),
+):
     principal_id, employer_name, roles, principal = _get_principal(request)
 
     if str(principal.get("tenant_id") or "").lower() == (
@@ -175,10 +178,37 @@ async def get_employer_dashboard(request: Request):
         memberships=memberships,
     )
 
+    if not has_any_role(
+        context,
+        {"Employer Manager", "HR Manager", "Administrator"},
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Required employer portal role",
+        )
+
+    selected_organization_id = str(organization_id or "").strip()
+    if not selected_organization_id:
+        raise HTTPException(
+            status_code=400,
+            detail="A selected organization is required",
+        )
+
+    active_organizations = _organization_repository.list_active_organizations()
+    if not any(
+        str(getattr(organization, "id", "")) == selected_organization_id
+        for organization in active_organizations
+    ):
+        raise HTTPException(
+            status_code=404,
+            detail="Selected organization was not found or is inactive",
+        )
+
     try:
         dashboard = _service.get_dashboard(
             context=context,
             employer_name=employer_name,
+            organization_id=selected_organization_id,
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
