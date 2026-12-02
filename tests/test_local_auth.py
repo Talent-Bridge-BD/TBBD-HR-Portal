@@ -184,6 +184,63 @@ def test_easy_auth_normalizes_singular_and_uri_qualified_role_group_claims():
     assert principal["groups"] == ["group-001", "group-002"]
 
 
+def test_easy_auth_normalizes_employer_identity_claims():
+    tenant_id = local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID
+    client_id = local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID
+    object_id = "external-employer-object-id"
+
+    request = make_easy_auth_request({
+        "claims": [
+            {
+                "typ": "http://schemas.microsoft.com/identity/claims/tenantid",
+                "val": tenant_id,
+            },
+            {
+                "typ": "http://schemas.microsoft.com/identity/claims/objectidentifier",
+                "val": object_id,
+            },
+            {
+                "typ": "http://schemas.microsoft.com/identity/claims/audience",
+                "val": client_id,
+            },
+            {"typ": "aud", "val": client_id},
+            {"typ": "aud", "val": ""},
+        ]
+    })
+
+    principal = local_auth._get_easy_auth_principal(request)
+
+    assert principal["tenant_id"] == tenant_id
+    assert principal["object_id"] == object_id
+    assert principal["audiences"] == [client_id]
+    assert local_auth.is_employer_external_principal(principal) is True
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("tenant_id", "incorrect-tenant-id"),
+        ("object_id", ""),
+        ("audiences", []),
+        ("audiences", ["incorrect-client-id"]),
+    ],
+)
+def test_employer_external_identity_rejects_invalid_required_claims(
+    field,
+    invalid_value,
+):
+    principal = {
+        "tenant_id": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        "object_id": "external-employer-object-id",
+        "audiences": [
+            local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+        ],
+    }
+    principal[field] = invalid_value
+
+    assert local_auth.is_employer_external_principal(principal) is False
+
+
 # Authentication-session precedence and fallback protection
 
 
