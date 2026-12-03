@@ -52,6 +52,11 @@ import CandidateHelpSupport from './pages/CandidateHelpSupport'
 import { getCurrentUser, signIn } from './utils/auth'
 import { OrganizationProvider } from './context/OrganizationContext'
 import OrganizationSelector from './components/OrganizationSelector'
+import WorkplaceHub from './components/WorkplaceHub'
+
+const STAFF_LOGIN_URL = '/.auth/login/aad?post_login_redirect_uri=%2F%3Fportal%3D1'
+const CANDIDATE_LOGIN_URL = '/.auth/login/TBBDCandidateExternalID?post_login_redirect_uri=%2F%3FauthMode%3Dcandidate'
+const CANDIDATE_REGISTRATION_URL = '/.auth/login/TBBDCandidateExternalID?prompt=create&post_login_redirect_uri=%2F%3FauthMode%3Dcandidate%26registration%3D1'
 
 const placeholderPages = {}
 
@@ -106,6 +111,16 @@ export default function App() {
           <p>Loading Workplace Hub...</p>
         </main>
       </div>
+    )
+  }
+
+  if (!auth?.authenticated && !isCandidateMode) {
+    return (
+      <WorkplaceHub
+        staffLoginUrl={STAFF_LOGIN_URL}
+        candidateLoginUrl={CANDIDATE_LOGIN_URL}
+        candidateRegistrationUrl={CANDIDATE_REGISTRATION_URL}
+      />
     )
   }
 
