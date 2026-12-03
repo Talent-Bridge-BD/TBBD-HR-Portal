@@ -20,6 +20,7 @@ def onboarding_setup(monkeypatch):
     principal = {
         "id": "test-new-candidate",
         "tenant_id": TBBD_EXTERNAL_ID_TENANT_ID,
+        "audiences": ["f9ba8736-f7fa-4553-a305-5b187f0c4152"],
         "email": "candidate.test@example.com",
         "claims": [],
     }
@@ -74,6 +75,15 @@ def test_onboarding_does_not_reactivate_revoked_or_inactive_role(
 
     assert response.status_code == 403
     assert roles.assignment_status(principal["id"], "Candidate") == status
+
+
+def test_onboarding_rejects_employer_portal_audience(onboarding_setup):
+    principal, roles, candidates, approvals = onboarding_setup
+    principal["audiences"] = ["d5079e97-35ed-47cb-8f20-3f86875751a4"]
+    response = client.post("/api/candidate/onboarding")
+    assert response.status_code == 403
+    assert roles.assignment_status(principal["id"], "Candidate") is None
+    assert candidates.get_profile(principal["id"]) is None
 
 
 def test_onboarding_rejects_wrong_tenant_without_assigning_role(

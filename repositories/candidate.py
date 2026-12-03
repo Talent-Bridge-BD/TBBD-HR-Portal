@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import struct
+from datetime import date
 from abc import ABC, abstractmethod
 from typing import Optional
 
@@ -117,6 +118,14 @@ class SqlCandidateRepository(CandidateRepository):
             last_name=row.last_name or "",
             email=row.email or "",
             phone=row.phone or "",
+            date_of_birth=(
+                row.date_of_birth.isoformat()
+                if row.date_of_birth is not None else None
+            ),
+            full_address=row.full_address or "",
+            gender=row.gender or "",
+            nationality=row.nationality or "",
+            nid_number=row.nid_number or "",
             professional_title=row.current_title or "",
             summary=row.professional_summary or "",
             location=", ".join(
@@ -128,6 +137,10 @@ class SqlCandidateRepository(CandidateRepository):
             else None,
             passport_number=row.passport_number or "",
             passport_country=row.passport_country or "",
+            passport_issue_date=(
+                row.passport_issue_date.isoformat()
+                if row.passport_issue_date is not None else None
+            ),
             passport_expiry_date=(
                 row.passport_expiry_date.isoformat()
                 if row.passport_expiry_date is not None
@@ -141,6 +154,18 @@ class SqlCandidateRepository(CandidateRepository):
                 row.workflow_status or "Applied"
             ),
             resume_document_id=resume_document_id,
+        )
+
+    @staticmethod
+    def _sql_date(value):
+        if value is None or value == "":
+            return None
+        if isinstance(value, date):
+            return value
+        if isinstance(value, str):
+            return date.fromisoformat(value)
+        raise TypeError(
+            "SQL date values must be ISO strings, dates, or None"
         )
 
     @staticmethod
@@ -204,6 +229,11 @@ class SqlCandidateRepository(CandidateRepository):
                     last_name,
                     email,
                     phone,
+                    date_of_birth,
+                    full_address,
+                    gender,
+                    nationality,
+                    nid_number,
                     city,
                     country,
                     professional_summary,
@@ -212,6 +242,7 @@ class SqlCandidateRepository(CandidateRepository):
                     years_experience,
                     passport_number,
                     passport_country,
+                    passport_issue_date,
                     passport_expiry_date,
                     passport_status,
                     international_travel_readiness,
@@ -278,6 +309,8 @@ class SqlCandidateRepository(CandidateRepository):
                         last_name,
                         email,
                         phone,
+                        date_of_birth,
+                        full_address,
                         city,
                         country,
                         current_title,
@@ -286,6 +319,10 @@ class SqlCandidateRepository(CandidateRepository):
                         years_experience,
                         passport_number,
                         passport_country,
+                        gender,
+                        nationality,
+                        nid_number,
+                        passport_issue_date,
                         passport_expiry_date,
                         passport_status,
                         international_travel_readiness,
@@ -299,6 +336,11 @@ class SqlCandidateRepository(CandidateRepository):
                         INSERTED.last_name,
                         INSERTED.email,
                         INSERTED.phone,
+                        INSERTED.date_of_birth,
+                        INSERTED.full_address,
+                        INSERTED.gender,
+                        INSERTED.nationality,
+                        INSERTED.nid_number,
                         INSERTED.city,
                         INSERTED.country,
                         INSERTED.professional_summary,
@@ -307,12 +349,14 @@ class SqlCandidateRepository(CandidateRepository):
                         INSERTED.years_experience,
                         INSERTED.passport_number,
                         INSERTED.passport_country,
+                        INSERTED.passport_issue_date,
                         INSERTED.passport_expiry_date,
                         INSERTED.passport_status,
                         INSERTED.international_travel_readiness,
                         INSERTED.workflow_status
                     VALUES (
-                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                     )
                     """,
                     profile.user_id,
@@ -320,6 +364,8 @@ class SqlCandidateRepository(CandidateRepository):
                     profile.last_name,
                     profile.email,
                     profile.phone or None,
+                    self._sql_date(profile.date_of_birth),
+                    profile.full_address or None,
                     city,
                     country,
                     profile.professional_title or None,
@@ -328,7 +374,11 @@ class SqlCandidateRepository(CandidateRepository):
                     profile.years_experience,
                     profile.passport_number or None,
                     profile.passport_country or None,
-                    profile.passport_expiry_date or None,
+                    profile.gender or None,
+                    profile.nationality or None,
+                    profile.nid_number or None,
+                    self._sql_date(profile.passport_issue_date),
+                    self._sql_date(profile.passport_expiry_date),
                     profile.passport_status or None,
                     profile.international_travel_readiness or None,
                     profile.workflow_status,
@@ -344,6 +394,8 @@ class SqlCandidateRepository(CandidateRepository):
                         last_name = ?,
                         email = ?,
                         phone = ?,
+                        date_of_birth = ?,
+                        full_address = ?,
                         city = ?,
                         country = ?,
                         current_title = ?,
@@ -352,6 +404,10 @@ class SqlCandidateRepository(CandidateRepository):
                         years_experience = ?,
                         passport_number = ?,
                         passport_country = ?,
+                        gender = ?,
+                        nationality = ?,
+                        nid_number = ?,
+                        passport_issue_date = ?,
                         passport_expiry_date = ?,
                         passport_status = ?,
                         international_travel_readiness = ?,
@@ -364,6 +420,11 @@ class SqlCandidateRepository(CandidateRepository):
                         INSERTED.last_name,
                         INSERTED.email,
                         INSERTED.phone,
+                        INSERTED.date_of_birth,
+                        INSERTED.full_address,
+                        INSERTED.gender,
+                        INSERTED.nationality,
+                        INSERTED.nid_number,
                         INSERTED.city,
                         INSERTED.country,
                         INSERTED.professional_summary,
@@ -372,6 +433,7 @@ class SqlCandidateRepository(CandidateRepository):
                         INSERTED.years_experience,
                         INSERTED.passport_number,
                         INSERTED.passport_country,
+                        INSERTED.passport_issue_date,
                         INSERTED.passport_expiry_date,
                         INSERTED.passport_status,
                         INSERTED.international_travel_readiness,
@@ -382,6 +444,8 @@ class SqlCandidateRepository(CandidateRepository):
                     profile.last_name,
                     profile.email,
                     profile.phone or None,
+                    self._sql_date(profile.date_of_birth),
+                    profile.full_address or None,
                     city,
                     country,
                     profile.professional_title or None,
@@ -390,7 +454,11 @@ class SqlCandidateRepository(CandidateRepository):
                     profile.years_experience,
                     profile.passport_number or None,
                     profile.passport_country or None,
-                    profile.passport_expiry_date or None,
+                    profile.gender or None,
+                    profile.nationality or None,
+                    profile.nid_number or None,
+                    self._sql_date(profile.passport_issue_date),
+                    self._sql_date(profile.passport_expiry_date),
                     profile.passport_status or None,
                     profile.international_travel_readiness or None,
                     profile.workflow_status,

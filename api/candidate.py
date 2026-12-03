@@ -29,7 +29,11 @@ from services.candidate_preferences import CandidatePreferencesService
 from services.candidate import CandidateService
 from services.job import JobService
 from services.notification_service import NotificationService
-from services.local_auth import TBBD_EXTERNAL_ID_TENANT_ID, get_request_principal
+from services.local_auth import (
+    TBBD_EXTERNAL_ID_TENANT_ID,
+    TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID,
+    get_request_principal,
+)
 router = APIRouter(prefix="/api/candidate", tags=["candidate"])
 _repository = SqlCandidateRepository()
 _approval_repository = SqlCandidateApprovalRepository()
@@ -69,7 +73,7 @@ _experience_service = CandidateExperienceService(_experience_repository)
 _preferences_repository = SqlCandidatePreferencesRepository()
 _preferences_service = CandidatePreferencesService(_preferences_repository)
 _education_repository = SqlCandidateEducationRepository()
-CANDIDATE_GROUP_ID = "0869b2d7-2fa1-4c4a-acfd-f5370cf955a6"
+CANDIDATE_GROUP_ID = "443cfbbd-a0ca-4d61-a6ac-038551562b94"
 class CandidateEducationRequest(BaseModel):
     highest_education: str | None = None
     institution_name: str | None = None
@@ -367,6 +371,12 @@ class CandidatePreferencesRequest(BaseModel):
 
 
 class CandidateProfileRequest(BaseModel):
+    date_of_birth: str | None = None
+    full_address: str = ""
+    gender: str = ""
+    nationality: str = ""
+    nid_number: str = ""
+    passport_issue_date: str | None = None
     # Personal information
     first_name: str = ""
     last_name: str = ""
@@ -505,6 +515,59 @@ def require_candidate_profile_access(request: Request) -> str:
         )
     return user_id
 
+
+@router.post("/onboarding")
+async def onboard_candidate(request: Request):
+    principal = get_request_principal(request)
+    if not principal or not principal.get("id"):
+        raise HTTPException(
+            status_code=401,
+            detail="Authenticated user identity is required",
+        )
+
+    audiences = principal.get("audiences") or []
+    if isinstance(audiences, str):
+        audiences = [audiences]
+    audiences = {str(value) for value in audiences}
+
+    if (
+        principal.get("tenant_id") != TBBD_EXTERNAL_ID_TENANT_ID
+        or TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID not in audiences
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Candidate Portal identity is required for onboarding",
+        )
+
+    user_id = str(principal["id"])
+    email = principal.get("email")
+    if not email or not str(email).strip():
+        raise HTTPException(
+            status_code=400,
+            detail="A valid email address is required",
+        )
+
+    if not _application_role_repository.ensure_role_if_absent(
+        user_id, "Candidate"
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Candidate access is inactive or has been revoked",
+        )
+
+    if _repository.get_profile(user_id) is None:
+        _repository.save_profile(
+            CandidateProfile(
+                user_id=user_id,
+                email=str(email).strip(),
+            )
+        )
+
+    approval = _approval_repository.ensure_candidate(user_id)
+    return {
+        "message": "Candidate onboarding completed",
+        "approval_status": approval["approval_status"],
+    }
 
 @router.get("/approval-status")
 async def get_candidate_approval_status(request: Request):

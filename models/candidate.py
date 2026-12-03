@@ -11,6 +11,11 @@ class CandidateProfile:
     last_name: str = ""
     email: str = ""
     phone: str = ""
+    date_of_birth: Optional[str] = None
+    full_address: str = ""
+    gender: str = ""
+    nationality: str = ""
+    nid_number: str = ""
     location: str = ""
 
     # Professional profile
@@ -22,6 +27,7 @@ class CandidateProfile:
     # Passport / international mobility
     passport_number: str = ""
     passport_country: str = ""
+    passport_issue_date: Optional[str] = None
     passport_expiry_date: Optional[str] = None
     passport_status: str = ""
     international_travel_readiness: str = ""
