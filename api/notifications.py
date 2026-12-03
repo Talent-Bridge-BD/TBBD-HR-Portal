@@ -104,9 +104,17 @@ def mark_notification_read(
 ):
     context = _get_authorization_context(request)
 
+    organization_ids = None
+    if (
+        not context.is_global_administrator
+        and "Candidate" not in context.roles
+    ):
+        organization_ids = set(context.organization_ids)
+
     notification = _notification_service.mark_read(
         notification_id=notification_id,
         recipient_user_id=context.user_id,
+        organization_ids=organization_ids,
     )
 
     if notification is None:
