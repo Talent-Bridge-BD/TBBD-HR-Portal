@@ -1,6 +1,10 @@
 import logo from '../assets/branding/talent-bridge-bd-logo.png'
 
-export default function Header() {
+export default function Header({ auth }) {
+  const roles = Array.isArray(auth?.roles) ? auth.roles : []
+  const isEmployerPortal = roles.some((role) =>
+    ['Employer Manager', 'Employer.Manager'].includes(role),
+  )
   const handleSignOut = () => {
     window.location.href = '/.auth/logout'
   }
@@ -17,7 +21,7 @@ export default function Header() {
       <div className="header-center">
         <div className="header-welcome">
           <span>Welcome to</span>
-          <strong>Workplace Hub</strong>
+          <strong>{isEmployerPortal ? 'Employer Portal' : 'Workplace Hub'}</strong>
         </div>
       </div>
 
