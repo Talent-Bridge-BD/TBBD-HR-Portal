@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import { authenticatedFetch } from '../utils/auth'
-import { useOrganization } from '../context/OrganizationContext'
 
 export default function MyProfile({ auth }) {
-  const { selectedOrganization, organizationLoading } = useOrganization()
   const name = auth?.user?.name || 'Employee'
   const email = auth?.user?.email || 'Not available'
 
   const role =
     auth?.roles?.find((item) => item === 'Administrator') ||
     auth?.roles?.find((item) => item === 'HR Manager') ||
-    auth?.roles?.find((item) => ['Employer Manager', 'Employer.Manager'].includes(item)) ||
+    auth?.roles?.find((item) => item === 'Employer Manager') ||
     auth?.roles?.find((item) => item === 'Candidate') ||
-    auth?.roles?.[0] ||
     'Employee'
 
   const [profile, setProfile] = useState({
@@ -170,9 +167,7 @@ export default function MyProfile({ auth }) {
         <div className="profile-hero-info">
           <div className="profile-name-line">
             <h2>{displayName}</h2>
-            <span className="profile-active-badge">
-              {auth?.authenticated ? '● Signed in' : '● Not signed in'}
-            </span>
+            <span className="profile-active-badge">● Active</span>
           </div>
 
           <p className="profile-job-title">{role}</p>
@@ -253,21 +248,17 @@ export default function MyProfile({ auth }) {
 
           <div className="profile-information-item">
             <span>Department</span>
-            <strong>Not available</strong>
+            <strong>Administration / Management</strong>
           </div>
 
           <div className="profile-information-item">
             <span>Organization</span>
-            <strong>
-              {organizationLoading
-                ? 'Loading...'
-                : selectedOrganization?.name || 'Not selected'}
-            </strong>
+            <strong>Talent Bridge BD</strong>
           </div>
 
           <div className="profile-information-item">
             <span>Employee Status</span>
-            <strong className="profile-status-value">Not available</strong>
+            <strong className="profile-status-value">● Active</strong>
           </div>
         </div>
       </section>
@@ -298,11 +289,9 @@ export default function MyProfile({ auth }) {
           <div className="profile-security-item">
             <div>
               <span>Account Status</span>
-              <small>Current sign-in state</small>
+              <small>Current account state</small>
             </div>
-            <strong className="profile-status-value">
-              {auth?.authenticated ? '● Authenticated' : '● Not authenticated'}
-            </strong>
+            <strong className="profile-status-value">● Active</strong>
           </div>
         </div>
       </section>

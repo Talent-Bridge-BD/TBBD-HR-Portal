@@ -4,7 +4,6 @@ import DashboardCard from '../components/DashboardCard'
 import QuickAction from '../components/QuickAction'
 import { authenticatedFetch } from '../utils/auth'
 import employerPortalBanner from '../assets/Employer-portal-banner.jpeg'
-import { useOrganization } from '../context/OrganizationContext'
 
 
 function DashboardIcon({ name, size = 20 }) {
@@ -161,8 +160,7 @@ const emptyDashboard = {
   },
 }
 
-export default function EmployerDashboard({ auth, onNavigate }) {
-  const { selectedOrganization, organizationLoading } = useOrganization()
+export default function EmployerDashboard({ onNavigate }) {
   const [dashboard, setDashboard] = useState(emptyDashboard)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -213,18 +211,6 @@ export default function EmployerDashboard({ auth, onNavigate }) {
   }, [])
 
   const { stats, pipeline } = dashboard
-  const roles = Array.isArray(auth?.roles) ? auth.roles : []
-  const role =
-    roles.find((item) =>
-      ['Employer Manager', 'Employer.Manager', 'HR Manager', 'Administrator'].includes(item),
-    ) || roles[0] || 'Not available'
-  const organizationName =
-    selectedOrganization?.name ||
-    dashboard.organization_name ||
-    (organizationLoading ? 'Loading...' : 'Not selected')
-  const accountStatus = auth?.authenticated
-    ? 'Authenticated'
-    : 'Not authenticated'
 
 
   return (
@@ -237,11 +223,6 @@ export default function EmployerDashboard({ auth, onNavigate }) {
         />
       </div>
 
-      <div className="employer-dashboard-context" aria-label="Employer account context">
-        <span><strong>Organization:</strong> {organizationName}</span>
-        <span><strong>Role:</strong> {role}</span>
-        <span><strong>Status:</strong> {accountStatus}</span>
-      </div>
       {error && (
         <div className="empty-state">
           <strong>Unable to load dashboard</strong>

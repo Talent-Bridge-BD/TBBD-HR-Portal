@@ -51,7 +51,6 @@ def test_employer_dashboard_requires_authentication():
 
 
 def test_employer_manager_can_access_dashboard(monkeypatch):
-    from types import SimpleNamespace
     dashboard = EmployerDashboard(
         employer_name="Test Employer",
         organization_name="Test Organization",
@@ -68,21 +67,7 @@ def test_employer_manager_can_access_dashboard(monkeypatch):
             "FakeOrganizationRepository",
             (),
             {
-                "get_active_memberships": lambda self, user_id: [
-                    SimpleNamespace(
-                        user_id=user_id,
-                        organization_id="existing-org",
-                        role="Employer Manager",
-                        status="active",
-                    )
-                ],
-                "list_active_organizations": lambda self: [
-                    SimpleNamespace(
-                        id="existing-org",
-                        name="Test Organization",
-                        status="active",
-                    )
-                ]
+                "get_active_memberships": lambda self, user_id: []
             },
         )(),
     )
@@ -96,13 +81,13 @@ def test_employer_manager_can_access_dashboard(monkeypatch):
     encoded_principal = make_principal(
         "user-001",
         "Test Employer",
-        groups=["2f2e6a59-1e61-4467-8642-3a76cf8aa8d1"],
+        groups=["7088ce1f-8e01-4c7c-88fd-a257721a35df"],
     )
 
     client = TestClient(app)
 
     response = client.get(
-        "/api/employer/dashboard?organization_id=existing-org",
+        "/api/employer/dashboard",
         headers={
             "X-MS-CLIENT-PRINCIPAL-ID": "user-001",
             "X-MS-CLIENT-PRINCIPAL-NAME": "employer@example.com",
@@ -213,14 +198,7 @@ def test_employer_external_identity_uses_mapped_application_user_and_membership(
                         status="active",
                     )
                 ]
-            ),
-            "list_active_organizations": lambda self: [
-                SimpleNamespace(
-                    id="existing-org",
-                    name="Existing Organization",
-                    status="active",
-                )
-            ],
+            )
         })(),
     )
 
@@ -232,7 +210,7 @@ def test_employer_external_identity_uses_mapped_application_user_and_membership(
         groups=["2f2e6a59-1e61-4467-8642-3a76cf8aa8d1"],
     )
     response = TestClient(app).get(
-        "/api/employer/dashboard?organization_id=existing-org",
+        "/api/employer/dashboard",
         headers={
             "X-MS-CLIENT-PRINCIPAL-ID": "new-employer-external-object-id",
             "X-MS-CLIENT-PRINCIPAL": encoded,
@@ -419,9 +397,8 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
     captured = {}
 
     class CapturingService:
-        def get_dashboard(self, *, context, employer_name, organization_id):
+        def get_dashboard(self, *, context, employer_name):
             captured["organization_ids"] = context.organization_ids
-            captured["organization_id"] = organization_id
             return dashboard
 
     monkeypatch.setattr(employer_api, "_service", CapturingService())
@@ -476,16 +453,7 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
         type(
             "FakeOrganizationRepository",
             (),
-            {
-                "get_active_memberships": get_memberships,
-                "list_active_organizations": lambda self: [
-                    type(
-                        "ActiveOrganization",
-                        (),
-                        {"id": "manager-org"},
-                    )()
-                ],
-            },
+            {"get_active_memberships": get_memberships},
         )(),
     )
 
@@ -500,7 +468,7 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
     )
 
     response = TestClient(app).get(
-        "/api/employer/dashboard?organization_id=manager-org",
+        "/api/employer/dashboard",
         headers={
             "X-MS-CLIENT-PRINCIPAL-ID": external_object_id,
             "X-MS-CLIENT-PRINCIPAL": encoded,
@@ -511,4 +479,3 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
     assert captured["organization_ids"] == frozenset(
         {"manager-org", "manager-alias-org"}
     )
-    assert captured["organization_id"] == "manager-org"

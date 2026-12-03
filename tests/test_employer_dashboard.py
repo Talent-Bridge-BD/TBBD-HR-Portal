@@ -46,7 +46,6 @@ def test_employer_dashboard_repository_returns_dashboard():
     result = repository.get_dashboard(
         context=context,
         employer_name="Test Employer",
-        organization_id="org-001",
     )
 
     assert result.employer_name == "Test Employer"

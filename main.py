@@ -406,23 +406,12 @@ def healthz():
 
 
 BASE_DIR = Path(__file__).resolve().parent
-
-
-def resolve_frontend_dist_dir(base_dir: Path) -> Path:
-    """Select the Docker build output, falling back to the local dev build."""
-    docker_dist = base_dir / "dist"
-    if (docker_dist / "index.html").is_file():
-        return docker_dist
-    return base_dir / "frontend" / "dist"
-
-
-DIST_DIR = resolve_frontend_dist_dir(BASE_DIR)
-
+DIST_DIR = BASE_DIR / "frontend" / "dist"
 
 class FrontendAssets(StaticFiles):
     def __init__(self):
         super().__init__(directory=DIST_DIR / "assets", check_dir=False)
-        self.fallback_directory = DIST_DIR / "assets"
+        self.fallback_directory = BASE_DIR / "frontend" / "dist" / "assets"
 
     async def get_response(self, path, scope):
         try:
@@ -467,12 +456,18 @@ def workplace_hub_html_page():
 
 @app.get("/employer-access-request.html", include_in_schema=False)
 def employer_access_request_html_page():
-    return FileResponse(DIST_DIR / "employer-access-request.html")
+    page = DIST_DIR / "employer-access-request.html"
+    if not page.is_file():
+        page = BASE_DIR / "frontend" / "dist" / "employer-access-request.html"
+    return FileResponse(page)
 
 
 @app.get("/employer-access.html", include_in_schema=False)
 def employer_access_legacy_page():
-    return FileResponse(DIST_DIR / "employer-access-request.html")
+    page = DIST_DIR / "employer-access-request.html"
+    if not page.is_file():
+        page = BASE_DIR / "frontend" / "dist" / "employer-access-request.html"
+    return FileResponse(page)
 
 
 @app.get("/redirect.html")
