@@ -213,7 +213,7 @@ def test_employer_manager_can_access_recruitment_pipeline(monkeypatch):
     principal = make_principal(
         "employer-001",
         "Test Employer Manager",
-        groups=["7088ce1f-8e01-4c7c-88fd-a257721a35df"],
+        groups=["2f2e6a59-1e61-4467-8642-3a76cf8aa8d1"],
     )
 
     client = TestClient(app)

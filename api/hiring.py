@@ -11,6 +11,7 @@ from repositories.notifications import SqlNotificationRepository
 from repositories.organization import SqlOrganizationRepository
 from services.authorization import (
     build_authorization_context,
+    build_authorization_context_from_principal,
     is_global_administrator,
 )
 from services.candidate import CandidateService
@@ -42,9 +43,9 @@ _organization_repository = SqlOrganizationRepository()
 _audit_log_repository = AuditLogRepository()
 
 
-EMPLOYER_MANAGER_GROUP_ID = "7088ce1f-8e01-4c7c-88fd-a257721a35df"
+EMPLOYER_MANAGER_GROUP_ID = "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1"
 HR_MANAGER_GROUP_ID = "9a977cf0-7c9f-4024-9415-357a8a4292bc"
-ADMINISTRATOR_GROUP_ID = "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66"
+ADMINISTRATOR_GROUP_ID = "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
 
 
 class HiringReadyRequest(BaseModel):
@@ -104,28 +105,11 @@ def get_hiring_authorization_context(
             detail="Authenticated user identity is required",
         )
 
-    claims = principal.get("claims", [])
-
-    group_ids = _claim_values(
-        claims,
-        "groups",
+    principal_context = build_authorization_context_from_principal(
+        principal,
+        [],
     )
-
-    token_roles = _claim_values(
-        claims,
-        "roles",
-    )
-
-    roles = set(token_roles)
-
-    if EMPLOYER_MANAGER_GROUP_ID in group_ids:
-        roles.add("Employer Manager")
-
-    if HR_MANAGER_GROUP_ID in group_ids:
-        roles.add("HR Manager")
-
-    if ADMINISTRATOR_GROUP_ID in group_ids:
-        roles.add("Administrator")
+    roles = set(principal_context.roles)
 
     allowed_roles = {
         "Employer Manager",

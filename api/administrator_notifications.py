@@ -58,7 +58,7 @@ def _require_administrator(request: Request):
 
     roles = set(roles_claim)
 
-    if "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66" in group_ids:
+    if "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66" in group_ids:
         roles.add("Administrator")
 
     context = build_authorization_context(

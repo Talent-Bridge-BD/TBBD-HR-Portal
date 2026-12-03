@@ -59,7 +59,7 @@ class VisaProcessingUpdateRequest(BaseModel):
 
 
 EMPLOYER_MANAGER_GROUP_ID = (
-    "7088ce1f-8e01-4c7c-88fd-a257721a35df"
+    "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1"
 )
 
 HR_MANAGER_GROUP_ID = (
@@ -67,7 +67,7 @@ HR_MANAGER_GROUP_ID = (
 )
 
 ADMINISTRATOR_GROUP_ID = (
-    "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66"
+    "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
 )
 
 

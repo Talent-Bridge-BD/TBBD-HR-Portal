@@ -8,7 +8,7 @@ from starlette.requests import Request
 from api import administrator
 
 
-ADMIN_GROUP_ID = "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66"
+ADMIN_GROUP_ID = "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
 
 
 class FakeOrganizationRepository:

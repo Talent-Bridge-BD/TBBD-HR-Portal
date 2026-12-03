@@ -223,7 +223,7 @@ def test_job_compensation_uses_shared_principal_resolver(monkeypatch):
         "claims": [
             {
                 "typ": "groups",
-                "val": "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66",
+                "val": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
             },
         ],
     }

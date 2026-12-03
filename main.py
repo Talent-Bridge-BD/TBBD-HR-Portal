@@ -26,6 +26,7 @@ from services.authorization import (
 )
 from services.local_auth import (
     TBBD_EXTERNAL_ID_TENANT_ID,
+    TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID,
     TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
     TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
     get_request_principal,
@@ -206,43 +207,81 @@ async def get_current_user(request: Request):
     claims = principal.get("claims", [])
 
     def claim_values(claim_type):
-        return [
-            claim.get("val")
-            for claim in claims
-            if claim.get("typ") == claim_type
-        ]
+        requested = claim_type.casefold()
+        values = set()
+
+        if requested == "roles":
+            raw_values = principal.get("roles") or []
+            if isinstance(raw_values, str):
+                raw_values = [raw_values]
+            values.update(
+                str(value).strip()
+                for value in raw_values
+                if value is not None and str(value).strip()
+            )
+        elif requested == "groups":
+            raw_values = principal.get("groups") or []
+            if isinstance(raw_values, str):
+                raw_values = [raw_values]
+            values.update(
+                str(value).strip()
+                for value in raw_values
+                if value is not None and str(value).strip()
+            )
+
+        for claim in claims if isinstance(claims, (list, tuple)) else []:
+            if not isinstance(claim, dict) or not claim.get("val"):
+                continue
+            actual = str(claim.get("typ") or "").strip().casefold()
+            actual = actual.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+            if (
+                actual == requested
+                or (requested == "roles" and actual == "role")
+            ):
+                values.add(str(claim["val"]).strip())
+
+        return values
 
     group_ids = set(claim_values("groups"))
     token_roles = set(claim_values("roles"))
 
     authorization_groups = {
-        "Administrator": "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66",
+        "Administrator": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
         "HR Manager": "9a977cf0-7c9f-4024-9415-357a8a4292bc",
-        "Employer Manager": "7088ce1f-8e01-4c7c-88fd-a257721a35df",
-        "Candidate": "0869b2d7-2fa1-4c4a-acfd-f5370cf955a6",
+        "Employer Manager": "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1",
+        "Candidate": "443cfbbd-a0ca-4d61-a6ac-038551562b94",
     }
 
     # Candidate and Employer identities share a tenant but use different apps.
+    is_external_id_identity = (
+        str(principal.get("tenant_id") or "").lower()
+        == TBBD_EXTERNAL_ID_TENANT_ID.lower()
+    )
+
+    candidate_audiences = principal.get("audiences") or []
+    if isinstance(candidate_audiences, str):
+        candidate_audiences = [candidate_audiences]
+
+    candidate_audience_ids = {
+        str(value).strip().lower()
+        for value in candidate_audiences
+        if value is not None and str(value).strip()
+    }
+
     is_candidate_identity = (
-        principal.get("tenant_id") == TBBD_EXTERNAL_ID_TENANT_ID
+        is_external_id_identity
+        and TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID.lower()
+        in candidate_audience_ids
         and not is_employer_identity
     )
 
-    # Candidate role authorization comes only from the application assignment.
+    # Candidate authorization still requires an application-role assignment.
     roles = set(token_roles) - {"Candidate"}
     for role, group_id in authorization_groups.items():
         if role != "Candidate" and group_id in group_ids:
             roles.add(role)
 
-    candidate_role_signal = (
-        not is_employer_identity
-        and (
-            is_candidate_identity
-            or "Candidate" in token_roles
-            or authorization_groups["Candidate"] in group_ids
-        )
-    )
-    if candidate_role_signal:
+    if is_candidate_identity:
         try:
             candidate_role_active = (
                 candidate_api._application_role_repository.has_role(
@@ -256,11 +295,17 @@ async def get_current_user(request: Request):
                 flush=True,
             )
             candidate_role_active = False
+
         if candidate_role_active:
             roles.add("Candidate")
 
-    if not roles and not is_candidate_identity and not is_employer_identity:
+    if (
+        not roles
+        and not is_external_id_identity
+        and not is_employer_identity
+    ):
         roles.add("Employee")
+
     memberships = _organization_repository.get_active_memberships(
         user_id
     )
@@ -303,20 +348,49 @@ async def list_organizations(request: Request):
     claims = principal.get("claims", [])
 
     def claim_values(claim_type):
-        return [
-            claim.get("val")
-            for claim in claims
-            if claim.get("typ") == claim_type
-        ]
+        requested = claim_type.casefold()
+        values = set()
+
+        if requested == "roles":
+            raw_values = principal.get("roles") or []
+            if isinstance(raw_values, str):
+                raw_values = [raw_values]
+            values.update(
+                str(value).strip()
+                for value in raw_values
+                if value is not None and str(value).strip()
+            )
+        elif requested == "groups":
+            raw_values = principal.get("groups") or []
+            if isinstance(raw_values, str):
+                raw_values = [raw_values]
+            values.update(
+                str(value).strip()
+                for value in raw_values
+                if value is not None and str(value).strip()
+            )
+
+        for claim in claims if isinstance(claims, (list, tuple)) else []:
+            if not isinstance(claim, dict) or not claim.get("val"):
+                continue
+            actual = str(claim.get("typ") or "").strip().casefold()
+            actual = actual.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+            if (
+                actual == requested
+                or (requested == "roles" and actual == "role")
+            ):
+                values.add(str(claim["val"]).strip())
+
+        return values
 
     group_ids = set(claim_values("groups"))
     token_roles = set(claim_values("roles"))
 
     authorization_groups = {
-        "Administrator": "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66",
+        "Administrator": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
         "HR Manager": "9a977cf0-7c9f-4024-9415-357a8a4292bc",
-        "Employer Manager": "7088ce1f-8e01-4c7c-88fd-a257721a35df",
-        "Candidate": "0869b2d7-2fa1-4c4a-acfd-f5370cf955a6",
+        "Employer Manager": "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1",
+        "Candidate": "443cfbbd-a0ca-4d61-a6ac-038551562b94",
     }
 
     roles = set(token_roles)
@@ -384,17 +458,78 @@ async def get_organization(organization_id: str, request: Request):
         )
 
     principal_id = _resolve_application_user_id(principal)
+    is_employer_identity = is_employer_external_principal(principal)
+
+    claims = principal.get("claims", [])
+
+    def claim_values(claim_type):
+        requested = claim_type.casefold()
+        values = set()
+
+        if requested == "roles":
+            raw_values = principal.get("roles") or []
+        else:
+            raw_values = principal.get("groups") or []
+
+        if isinstance(raw_values, str):
+            raw_values = [raw_values]
+
+        if isinstance(raw_values, (list, tuple, set, frozenset)):
+            values.update(
+                str(value).strip()
+                for value in raw_values
+                if value is not None and str(value).strip()
+            )
+
+        for claim in claims if isinstance(claims, (list, tuple)) else []:
+            if not isinstance(claim, dict) or not claim.get("val"):
+                continue
+
+            actual = str(claim.get("typ") or "").strip().casefold()
+            actual = actual.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+            if (
+                actual == requested
+                or (requested == "roles" and actual == "role")
+            ):
+                values.add(str(claim["val"]).strip())
+
+        return values
+
+    group_ids = set(claim_values("groups"))
+    token_roles = set(claim_values("roles"))
+
+    authorization_groups = {
+        "Administrator": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
+        "HR Manager": "9a977cf0-7c9f-4024-9415-357a8a4292bc",
+        "Employer Manager": "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1",
+        "Candidate": "443cfbbd-a0ca-4d61-a6ac-038551562b94",
+    }
+
+    roles = set(token_roles)
+    if is_employer_identity:
+        roles.discard("Candidate")
+
+    for role, group_id in authorization_groups.items():
+        if group_id in group_ids and not (
+            is_employer_identity and role == "Candidate"
+        ):
+            roles.add(role)
+
     memberships = _organization_repository.get_active_memberships(
         principal_id
     )
 
-    authorized = any(
-        membership.organization_id == organization_id
-        and membership.status == "active"
-        for membership in memberships
+    authorization_context = build_authorization_context(
+        user_id=principal_id,
+        roles=roles,
+        memberships=memberships,
     )
 
-    if not authorized:
+    if not (
+        is_global_administrator(authorization_context)
+        or organization_id in authorization_context.organization_ids
+    ):
         raise HTTPException(
             status_code=403,
             detail="User is not authorized for this organization",

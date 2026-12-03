@@ -5,6 +5,7 @@ from repositories.application_roles import application_role_repository
 from repositories.user_profile import SqlUserProfileRepository
 from services.authorization import (
     build_authorization_context,
+    build_authorization_context_from_principal,
     is_global_administrator,
 )
 from services.local_auth import get_request_principal
@@ -21,10 +22,10 @@ _user_profile_repository = SqlUserProfileRepository()
 
 
 AUTHORIZATION_GROUPS = {
-    "Administrator": "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66",
+    "Administrator": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
     "HR Manager": "9a977cf0-7c9f-4024-9415-357a8a4292bc",
-    "Employer Manager": "7088ce1f-8e01-4c7c-88fd-a257721a35df",
-    "Candidate": "0869b2d7-2fa1-4c4a-acfd-f5370cf955a6",
+    "Employer Manager": "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1",
+    "Candidate": "443cfbbd-a0ca-4d61-a6ac-038551562b94",
 }
 
 
@@ -40,26 +41,11 @@ def _get_administrator_context(request: Request):
     principal_email = str(principal.get("email") or "").strip()
     user_id = principal_id
 
-    claims = principal.get("claims") or []
-    valid_claims = [claim for claim in claims if isinstance(claim, dict)]
-
-    roles = {
-        str(claim.get("val") or "").strip()
-        for claim in valid_claims
-        if str(claim.get("typ") or "").strip().lower().endswith("roles")
-        and claim.get("val")
-    }
-
-    group_ids = {
-        str(claim.get("val") or "").strip()
-        for claim in valid_claims
-        if str(claim.get("typ") or "").strip().lower().endswith("groups")
-        and claim.get("val")
-    }
-
-    for role_name, group_id in AUTHORIZATION_GROUPS.items():
-        if group_id in group_ids:
-            roles.add(role_name)
+    principal_context = build_authorization_context_from_principal(
+        {**principal, "id": user_id},
+        [],
+    )
+    roles = set(principal_context.roles)
 
     if "Administrator" not in roles:
         if principal_email:

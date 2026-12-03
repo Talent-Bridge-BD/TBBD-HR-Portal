@@ -406,6 +406,40 @@ def test_get_principal_normalizes_employer_manager_role_alias(monkeypatch):
 
 
 
+def test_get_principal_maps_verified_candidate_group_id(monkeypatch):
+    from starlette.requests import Request
+
+    principal = {
+        "id": "candidate-user-001",
+        "name": "Test Candidate",
+        "roles": [],
+        "groups": [
+            "443cfbbd-a0ca-4d61-a6ac-038551562b94"
+        ],
+        "claims": [],
+    }
+
+    monkeypatch.setattr(
+        employer_api,
+        "get_request_principal",
+        lambda request: principal,
+    )
+
+    request = Request({
+        "type": "http",
+        "headers": [],
+    })
+
+    principal_id, name, roles, returned_principal = (
+        employer_api._get_principal(request)
+    )
+
+    assert principal_id == "candidate-user-001"
+    assert name == "Test Candidate"
+    assert roles == {"Candidate"}
+    assert returned_principal is principal
+
+
 def test_external_employer_dashboard_scopes_only_active_employer_manager_organizations(
     monkeypatch,
 ):

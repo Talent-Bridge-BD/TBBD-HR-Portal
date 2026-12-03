@@ -148,21 +148,46 @@ def build_authorization_context_from_principal(
     principal: dict,
     memberships: Iterable[object],
 ) -> AuthorizationContext:
-    """Resolve roles and groups from normalized fields and original claims."""
+    """Resolve roles and verified groups from normalized fields and claims."""
+    if not isinstance(principal, dict):
+        principal = {}
 
     user_id = principal.get("id") or ""
-    roles = set(principal.get("roles") or [])
-    groups = set(principal.get("groups") or [])
 
-    for claim in principal.get("claims") or []:
-        claim_type = claim.get("typ")
-        claim_value = claim.get("val")
-        if not claim_value:
-            continue
-        if claim_type == "roles":
-            roles.add(claim_value)
-        elif claim_type == "groups":
-            groups.add(claim_value)
+    def values(value):
+        if value is None:
+            return set()
+        if isinstance(value, str):
+            return {value.strip()} if value.strip() else set()
+        if isinstance(value, (list, tuple, set, frozenset)):
+            return {
+                str(item).strip()
+                for item in value
+                if item is not None and str(item).strip()
+            }
+        return set()
+
+    roles = values(principal.get("roles"))
+    groups = values(principal.get("groups"))
+
+    claims = principal.get("claims") or []
+    if isinstance(claims, (list, tuple)):
+        for claim in claims:
+            if not isinstance(claim, dict):
+                continue
+
+            claim_type = str(claim.get("typ") or "").strip().casefold()
+            claim_value = str(claim.get("val") or "").strip()
+            if not claim_type or not claim_value:
+                continue
+
+            # Easy Auth may provide short names or namespaced claim URIs.
+            normalized_type = claim_type.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+            if normalized_type in {"role", "roles"}:
+                roles.add(claim_value)
+            elif normalized_type == "groups":
+                groups.add(claim_value)
 
     for role_name, group_id in AUTHORIZATION_GROUPS.items():
         if group_id in groups:

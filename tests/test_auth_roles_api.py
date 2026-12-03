@@ -13,7 +13,10 @@ from models.user_profile import UserProfile
 client = TestClient(main.app)
 
 CANDIDATE_TENANT_ID = "c8573333-aad0-4a28-8e40-c20e17989f61"
-ADMIN_GROUP_ID = "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66"
+CANDIDATE_CLIENT_ID = (
+    "f9ba8736-f7fa-4553-a305-5b187f0c4152"
+)
+ADMIN_GROUP_ID = "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
 
 
 def get_me_with_principal(monkeypatch, principal, approved_candidate=False):
@@ -76,6 +79,7 @@ def test_api_me_uses_easy_auth_email_claim_and_preserves_display_name(monkeypatc
         "auth_typ": "aad",
         "claims": [
             {"typ": "tid", "val": CANDIDATE_TENANT_ID},
+            {"typ": "aud", "val": CANDIDATE_CLIENT_ID},
             {"typ": "name", "val": display_name},
             {"typ": "preferred_username", "val": expected_email},
         ],
@@ -139,6 +143,7 @@ def test_external_id_candidate_receives_role_only_when_approved(monkeypatch):
             "email": "candidate@example.test",
             "name": "Test Candidate",
             "tenant_id": CANDIDATE_TENANT_ID,
+            "audiences": [CANDIDATE_CLIENT_ID],
             "claims": [
                 {"typ": "tid", "val": CANDIDATE_TENANT_ID},
             ],
@@ -160,6 +165,7 @@ def test_external_id_candidate_with_role_receives_role_while_pending(monkeypatch
             "id": "test-pending-assigned-candidate",
             "email": "pending@example.test",
             "tenant_id": CANDIDATE_TENANT_ID,
+            "audiences": [CANDIDATE_CLIENT_ID],
             "claims": [{"typ": "tid", "val": CANDIDATE_TENANT_ID}],
             "assign_candidate_role": True,
         },
@@ -179,6 +185,7 @@ def test_external_id_candidate_without_role_is_not_candidate(monkeypatch):
             "id": "test-pending-candidate",
             "email": "pending@example.test",
             "tenant_id": CANDIDATE_TENANT_ID,
+            "audiences": [CANDIDATE_CLIENT_ID],
             "claims": [{"typ": "tid", "val": CANDIDATE_TENANT_ID}],
         },
     )
@@ -199,6 +206,7 @@ def test_external_id_candidate_role_uses_principal_id_when_profile_id_differs(
             "application_user_id": "canonical-profile-id",
             "email": "candidate-mismatch@example.test",
             "tenant_id": CANDIDATE_TENANT_ID,
+            "audiences": [CANDIDATE_CLIENT_ID],
             "claims": [{"typ": "tid", "val": CANDIDATE_TENANT_ID}],
             "assign_candidate_role_to_principal": True,
         },
@@ -532,3 +540,91 @@ def test_inactive_employer_membership_grants_no_role_or_access():
 
     assert "Employer Manager" not in context.roles
     assert not context.organization_ids
+
+
+def test_candidate_role_requires_candidate_portal_audience(monkeypatch):
+    response = get_me_with_principal(
+        monkeypatch,
+        {
+            "id": "employer-app-token",
+            "tenant_id": CANDIDATE_TENANT_ID,
+            "audiences": [
+                local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID
+            ],
+            "assign_candidate_role": True,
+        },
+    )
+    assert response.status_code == 200
+    assert "Candidate" not in response.json()["roles"]
+    assert "Employee" not in response.json()["roles"]
+
+
+def test_administrator_can_get_organization_without_membership(monkeypatch):
+    organization = SimpleNamespace(
+        id="admin-visible-org",
+        name="Administrator Visible Organization",
+        status="active",
+    )
+    principal = {
+        "id": "global-admin",
+        "claims": [{"typ": "groups", "val": ADMIN_GROUP_ID}],
+    }
+    monkeypatch.setattr(
+        main, "get_request_principal", lambda request: principal
+    )
+    monkeypatch.setattr(
+        main._organization_repository,
+        "get_active_memberships",
+        lambda user_id: [],
+    )
+    monkeypatch.setattr(
+        main._organization_repository,
+        "list_active_organizations",
+        lambda: [organization],
+    )
+
+    response = client.get("/api/organizations/admin-visible-org")
+    assert response.status_code == 200, response.text
+    assert response.json()["organization"]["id"] == "admin-visible-org"
+
+
+def test_candidate_membership_cannot_get_organization(monkeypatch):
+    principal = {"id": "candidate-user", "claims": []}
+    membership = SimpleNamespace(
+        user_id="candidate-user",
+        organization_id="candidate-org",
+        role="Candidate",
+        status="active",
+    )
+    monkeypatch.setattr(
+        main, "get_request_principal", lambda request: principal
+    )
+    monkeypatch.setattr(
+        main._organization_repository,
+        "get_active_memberships",
+        lambda user_id: [membership],
+    )
+
+    response = client.get("/api/organizations/candidate-org")
+    assert response.status_code == 403
+
+
+def test_unrelated_active_membership_cannot_get_organization(monkeypatch):
+    principal = {"id": "unrelated-user", "claims": []}
+    membership = SimpleNamespace(
+        user_id="unrelated-user",
+        organization_id="unrelated-org",
+        role="Viewer",
+        status="active",
+    )
+    monkeypatch.setattr(
+        main, "get_request_principal", lambda request: principal
+    )
+    monkeypatch.setattr(
+        main._organization_repository,
+        "get_active_memberships",
+        lambda user_id: [membership],
+    )
+
+    response = client.get("/api/organizations/unrelated-org")
+    assert response.status_code == 403

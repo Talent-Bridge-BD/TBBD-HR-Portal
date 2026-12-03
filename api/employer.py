@@ -28,10 +28,10 @@ _service = EmployerDashboardService(_dashboard_repository)
 
 
 AUTHORIZATION_GROUPS = {
-    "Administrator": "2a75a7c1-e9b8-4c7c-88fd-aeba636a8a66",
+    "Administrator": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
     "HR Manager": "9a977cf0-7c9f-4024-9415-357a8a4292bc",
     "Employer Manager": "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1",
-    "Candidate": "0869b2d7-2fa1-4c4a-acfd-f5370cf955a6",
+    "Candidate": "443cfbbd-a0ca-4d61-a6ac-038551562b94",
 }
 
 
