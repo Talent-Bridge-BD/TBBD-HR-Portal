@@ -332,7 +332,7 @@ export default function App() {
     activity: <SystemActivity />,
 
     'Employer Dashboard': (
-      <EmployerDashboard onNavigate={setActivePage} />
+      <EmployerDashboard auth={auth} onNavigate={setActivePage} />
     ),
     'Employer My Organization': <EmployerOrganization />,
     'Employer Job Requests': <EmployerJobRequests auth={auth} />,
