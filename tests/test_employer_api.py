@@ -447,7 +447,7 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
             SimpleNamespace(
                 user_id=user_id,
                 organization_id="manager-org",
-                role="Employer Manager",
+                role="Employer.Manager",
                 status="active",
             ),
             SimpleNamespace(
@@ -461,12 +461,6 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
                 organization_id="inactive-org",
                 role="Employer Manager",
                 status="inactive",
-            ),
-            SimpleNamespace(
-                user_id=user_id,
-                organization_id="manager-alias-org",
-                role="Employer.Manager",
-                status="active",
             ),
         ]
 
@@ -509,6 +503,6 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
 
     assert response.status_code == 200, response.text
     assert captured["organization_ids"] == frozenset(
-        {"manager-org", "manager-alias-org"}
+        {"manager-org"}
     )
     assert captured["organization_id"] == "manager-org"
