@@ -279,17 +279,25 @@ The availability of individual workflow stages depends on the current implementa
 The project uses the following technologies and development tools.
 
 ### Frontend
-
+ docs/readme-formatting-fix-20261204
 | Technology   | Purpose                                                 |
 | ------------ | ------------------------------------------------------- |
 | React 19     | User interface development                              |
 | Vite         | Frontend development and build tooling                  |
 | JavaScript   | Application logic                                       |
 | CSS          | Styling and responsive layouts                          |
+
+| Technology | Purpose |
+| --- | --- |
+| React 19 | User interface development |
+| Vite | Frontend development and build tooling |
+| JavaScript | Application logic |
+| CSS | Styling and responsive layouts |
+ main
 | MSAL Browser | Browser-based Microsoft authentication, when configured |
 
 ### Backend
-
+docs/readme-formatting-fix-20261204
 | Technology  | Purpose                          |
 | ----------- | -------------------------------- |
 | Python 3.11 | Backend programming language     |
@@ -326,6 +334,45 @@ The availability and use of individual cloud integrations depend on their config
 | Git            | Version control                      |
 | GitHub         | Source code management               |
 | Azure DevOps   | Build and pipeline management        |
+
+| Technology | Purpose |
+| --- | --- |
+| Python 3.11 | Backend programming language |
+| FastAPI | REST API framework |
+| Uvicorn | ASGI application server |
+| Pydantic | Data validation and settings |
+| pyodbc | SQL Server database connectivity |
+| ReportLab | PDF document generation |
+
+### Microsoft Azure and Cloud SDKs
+
+| Technology | Purpose |
+| --- | --- |
+| Microsoft Azure App Service | Application hosting |
+| Microsoft Entra ID | Workforce identity and access management |
+| Microsoft Entra External ID | Candidate and Employer identity authentication |
+| Azure SQL | Relational database services |
+| Azure Identity SDK | Azure authentication and credentials |
+| Azure Storage SDK | Azure Storage access |
+| Azure AI Search | Search capabilities |
+| Azure OpenAI | AI capabilities |
+| Azure Communication Services Email SDK | Email communication capabilities |
+| Azure Front Door Premium | Application entry point and edge delivery |
+
+The availability and use of individual cloud integrations depend on their
+configuration and implementation within the application.
+
+### Development and Infrastructure
+
+| Technology | Purpose |
+| --- | --- |
+| Docker | Containerization |
+| Node.js 20 | Frontend runtime and tooling |
+| npm | JavaScript package management |
+| Git | Version control |
+| GitHub | Source code management |
+| Azure DevOps | Build and pipeline management |
+ main
 | GitHub Actions | Repository automation and validation |
 
 ---
@@ -335,7 +382,7 @@ The availability and use of individual cloud integrations depend on their config
 The application uses Microsoft Azure as its cloud hosting and infrastructure platform.
 
 The configured environment includes the following services and components.
-
+ docs/readme-formatting-fix-20261204
 | Azure Service / Component            | Purpose                                           |
 | ------------------------------------- | ------------------------------------------------- |
 | Azure App Service                    | Hosts the TBBD HR Portal application              |
@@ -352,6 +399,25 @@ The configured environment includes the following services and components.
 | Azure Communication Services         | Email communication capabilities                  |
 
 The availability and use of individual Azure services depend on their deployment configuration and application integration.
+
+| Azure Service / Component | Purpose |
+| --- | --- |
+| Azure App Service | Hosts the TBBD HR Portal application |
+| Azure SQL | Application database |
+| Microsoft Entra ID workforce tenant | Internal workforce authentication |
+| Microsoft Entra External ID tenant | Candidate and Employer authentication |
+| Azure Front Door Premium | External application entry point |
+| Azure Virtual Network | Network isolation and integration |
+| Private Endpoints | Private connectivity to supported Azure resources |
+| Private DNS | Private resource name resolution |
+| Azure AI Search | Search service |
+| Azure OpenAI | AI service |
+| Azure Storage | Application storage capabilities |
+| Azure Communication Services | Email communication capabilities |
+
+The availability and use of individual Azure services depend on their deployment
+configuration and application integration.
+ main
 
 ### Hosting
 
@@ -389,12 +455,21 @@ The platform uses two separate Microsoft Entra identity tenants and backend auth
 
 The application supports different authentication paths according to user type.
 
+ docs/readme-formatting-fix-20261204
 | User Type      | Authentication                                                  |
 | -------------- | --------------------------------------------------------------- |
 | Candidates     | Candidate application external identity authentication         |
 | Employers      | Employer application external identity authentication          |
 | Staff          | Workforce Microsoft Entra ID authentication                    |
 | Administrators | Workforce Entra ID and application admin authorization         |
+
+| User Type | Authentication |
+| --- | --- |
+| Candidates | Candidate application external identity authentication |
+| Employers | Employer application external identity authentication |
+| Staff | Workforce Microsoft Entra ID authentication |
+| Administrators | Workforce Entra ID & application-level admin authorization |
+ main
 
 Candidate and Employer authentication use separate application registrations within the external identity tenant.
 
@@ -880,6 +955,7 @@ A successful deployment or pipeline execution alone does not establish productio
 
 The TBBD HR Portal is under active development and continuous improvement.
 
+ docs/readme-formatting-fix-20261204
 | Area                                       | Current Status                              |
 | ------------------------------------------ | ------------------------------------------- |
 | Core application architecture              | Established                                 |
@@ -902,6 +978,31 @@ The TBBD HR Portal is under active development and continuous improvement.
 | Production acceptance                      | Not yet established                         |
 
 The status of individual components may change as development, testing, and deployment activities progress.
+
+| Area | Current Status |
+| --- | --- |
+| Core application architecture | Established |
+| React frontend | Implemented |
+| FastAPI backend | Implemented |
+| Azure App Service hosting | Configured |
+| Azure SQL connectivity | Configured; operational validation required |
+| Internal Microsoft Entra authentication | Configured |
+| Candidate external identity authentication | Configured |
+| Employer external identity authentication | Configured |
+| Backend role-based authorization | Implemented; regression validation active |
+| Candidate Portal | Implemented; workflow validation ongoing |
+| Employer Portal | Under active development and validation |
+| Employer dashboard | Requires continued validation |
+| Staff and Administrator Portal | Implemented; feature validation ongoing |
+| HR Operations | Part of Staff and Administrator Portal |
+| Azure infrastructure | Configured; operational review ongoing |
+| Azure DevOps Pipelines | Configured |
+| GitHub Actions | Configured |
+| Production acceptance | Not yet established |
+
+The status of individual components may change as development, testing, and
+deployment activities progress.
+ main
 
 ---
 

@@ -1,13 +1,16 @@
 # Repository Standards
 
-> Enterprise repository governance standards for the TBBD HR Portal GitHub repository covering repository structure, naming conventions, access management, contribution workflow, security controls, and documentation practices.
+> Enterprise repository governance standards for the TBBD HR Portal GitHub
+> repository covering repository structure, naming conventions, access
+> management, contribution workflow, security controls, and documentation
+> practices.
 
 ---
 
-# Document Information
+## Document Information
 
 | Property | Value |
-|----------|-------|
+| -------- | ----- |
 | Repository | TBBD-HR-Portal |
 | Document | Repository Standards |
 | Version | v1.0.0 |
@@ -17,15 +20,18 @@
 
 ---
 
-# Overview
+## Overview
 
-The TBBD HR Portal repository follows enterprise GitHub management practices to ensure secure collaboration, maintainability, traceability, and consistent software delivery.
+The TBBD HR Portal repository follows enterprise GitHub management practices
+to ensure secure collaboration, maintainability, traceability, and consistent
+software delivery.
 
-These standards define how source code, documentation, infrastructure, automation, and configuration resources are organized and managed.
+These standards define how source code, documentation, infrastructure,
+automation, and configuration resources are organized and managed.
 
 ---
 
-# Repository Objectives
+## Repository Objectives
 
 Repository standards ensure:
 
@@ -38,7 +44,7 @@ Repository standards ensure:
 
 ---
 
-# Repository Structure
+## Repository Structure
 
 The repository follows this high-level structure:
 
@@ -81,13 +87,13 @@ TBBD-HR-Portal
 
 ---
 
-# Repository Naming Standards
+## Repository Naming Standards
 
-## Repository Name
+### Repository Name
 
 Standard:
 
-```
+```text
 TBBD-HR-Portal
 ```
 
@@ -99,17 +105,17 @@ Naming principles:
 
 ---
 
-# File Naming Standards
+## File Naming Standards
 
 Documentation:
 
-```
+```text
 Pascal-Case-With-Hyphen.md
 ```
 
 Examples:
 
-```
+```text
 Enterprise-Solution-Architecture.md
 
 Security-Architecture.md
@@ -123,7 +129,7 @@ Source code naming should follow language-specific standards.
 
 ---
 
-# Branch Standards
+## Branch Standards
 
 Recommended branches:
 
@@ -141,7 +147,7 @@ hotfix/*
 
 Examples:
 
-```
+```text
 feature/employee-profile
 
 feature/hr-copilot
@@ -153,7 +159,7 @@ hotfix/security-update
 
 ---
 
-# Main Branch Protection
+## Main Branch Protection
 
 The main branch should enforce:
 
@@ -167,7 +173,7 @@ Direct commits to main should be restricted.
 
 ---
 
-# Pull Request Standards
+## Pull Request Standards
 
 All changes should be submitted through pull requests.
 
@@ -181,17 +187,17 @@ Pull requests should include:
 
 ---
 
-# Commit Message Standards
+## Commit Message Standards
 
 Commit messages should follow:
 
-```
+```text
 type: description
 ```
 
 Examples:
 
-```
+```text
 docs: add security architecture
 
 feat: add employee dashboard
@@ -203,10 +209,10 @@ chore: update dependencies
 
 ---
 
-# Recommended Commit Types
+## Recommended Commit Types
 
 | Type | Usage |
-|------|-------|
+| ---- | ----- |
 | feat | New functionality |
 | fix | Bug correction |
 | docs | Documentation |
@@ -217,14 +223,14 @@ chore: update dependencies
 
 ---
 
-# Access Management
+## Access Management
 
 Repository access follows least privilege principles.
 
 Recommended roles:
 
 | Role | Responsibility |
-|------|----------------|
+| ---- | ---------------- |
 | Owner | Organization governance |
 | Maintainer | Repository management |
 | Developer | Code contribution |
@@ -232,11 +238,11 @@ Recommended roles:
 
 ---
 
-# CODEOWNERS
+## CODEOWNERS
 
 The repository should define ownership through:
 
-```
+```text
 .github/CODEOWNERS
 ```
 
@@ -248,7 +254,7 @@ Purpose:
 
 ---
 
-# Security Controls
+## Security Controls
 
 Repository security practices include:
 
@@ -261,7 +267,7 @@ Repository security practices include:
 
 ---
 
-# GitHub Actions Standards
+## GitHub Actions Standards
 
 CI/CD workflows should:
 
@@ -273,13 +279,13 @@ CI/CD workflows should:
 
 Workflow location:
 
-```
+```text
 .github/workflows/
 ```
 
 ---
 
-# Documentation Standards
+## Documentation Standards
 
 All major changes should update:
 
@@ -292,7 +298,7 @@ Documentation should remain synchronized with implementation.
 
 ---
 
-# Infrastructure Standards
+## Infrastructure Standards
 
 Infrastructure changes should use:
 
@@ -308,7 +314,7 @@ Supported technologies:
 
 ---
 
-# Security Review Requirements
+## Security Review Requirements
 
 Changes affecting:
 
@@ -322,7 +328,7 @@ require security review.
 
 ---
 
-# Repository Maintenance
+## Repository Maintenance
 
 Regular activities:
 
@@ -334,9 +340,9 @@ Regular activities:
 
 ---
 
-# Related Documentation
+## Related Documentation
 
-## Development
+### Development
 
 - Development-Lifecycle.md
 - Deployment-Pipeline.md
@@ -344,18 +350,18 @@ Regular activities:
 - Coding-Standards.md
 - Release-Management.md
 
-## Governance
+### Governance
 
 - Governance-Framework.md
 - Enterprise-Standards.md
 
 ---
 
-# Revision History
+## Revision History
 
-| Version | Date | Description |
-|---------|------|-------------|
-| 1.0.0 | August 2026 | Initial release |
+| Version | Date        | Description     |
+| ------- | ----------- | --------------- |
+| 1.0.0   | August 2026 | Initial release |
 
 ---
 
