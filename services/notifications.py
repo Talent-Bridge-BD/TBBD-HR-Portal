@@ -41,11 +41,13 @@ class NotificationService:
         self,
         notification_id: str,
         recipient_user_id: str,
+        organization_ids: set[str] | None = None,
     ) -> dict | None:
 
         return self.repository.mark_read(
             notification_id=notification_id,
             recipient_user_id=recipient_user_id,
+            organization_ids=organization_ids,
         )
 
     def mark_all_read(

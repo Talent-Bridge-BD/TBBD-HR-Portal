@@ -1,0 +1,59 @@
+{
+    "format_version": 1,
+    "policy": "explicit-approval-forward-only",
+    "migrations": [
+        {
+            "id": "002_user_profiles",
+            "file": "002_user_profiles.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "003_user_profile_contact_fields",
+            "file": "003_user_profile_contact_fields.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "004_candidate_overseas_profile",
+            "file": "004_candidate_overseas_profile.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "005_candidate_document_uniqueness",
+            "file": "005_candidate_document_uniqueness.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "006_candidate_profile_photo",
+            "file": "006_candidate_profile_photo.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "007_application_role_assignments",
+            "file": "007_application_role_assignments.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "007_candidate_personal_profile_fields",
+            "file": "007_candidate_personal_profile_fields.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "008_candidate_education",
+            "file": "008_candidate_education.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "009_employer_access_request_organization",
+            "file": "009_employer_access_request_organization.sql",
+            "status": "legacy_unreconciled"
+        },
+        {
+            "id": "011_candidate_full_address",
+            "file": "011_candidate_full_address.sql",
+            "status": "approved",
+            "notes": "Explicitly approved for tbbd-hr-db-integration only. Forward-only addition of nullable full_address. Production and production-derived databases are not approved.",
+            "approved_sha256": "77a333c8d6295797acb2d7898e507284117bc94859d167afb2d6cd7d75063cc0",
+            "approved_database": "tbbd-hr-db-integration"
+        }
+    ]
+}
