@@ -20,6 +20,16 @@ class InMemoryApplicationRoleRepository:
         self._roles[(user_id, role)] = "active"
         return True
 
+    def ensure_role_if_absent(self, user_id, role, assigned_by=None):
+        key = (user_id, role)
+        current = self._roles.get(key)
+        if current == "active":
+            return True
+        if current is not None:
+            return False
+        self._roles[key] = "active"
+        return True
+
     def revoke_role(self, user_id, role, assigned_by=None):
         self._roles[(user_id, role)] = "revoked"
         return True
@@ -45,6 +55,7 @@ class SqlApplicationRoleRepository:
             self.credential = AzureCliCredential()
 
     def _connection(self):
+
         token = self.credential.get_token(self.SQL_SCOPE).token
         token_bytes = token.encode("utf-16-le")
         token_struct = struct.pack(
@@ -109,6 +120,32 @@ class SqlApplicationRoleRepository:
             )
             connection.commit()
         return True
+
+    def ensure_role_if_absent(self, user_id, role, assigned_by=None):
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            row = cursor.execute(
+                """
+                SELECT status
+                FROM dbo.application_role_assignments WITH (UPDLOCK, HOLDLOCK)
+                WHERE user_id = ? AND role = ?
+                """,
+                user_id, role,
+            ).fetchone()
+            if row is None:
+                cursor.execute(
+                    """
+                    INSERT INTO dbo.application_role_assignments
+                        (user_id, role, status, assigned_by)
+                    VALUES (?, ?, N'active', ?)
+                    """,
+                    user_id, role, assigned_by,
+                )
+                allowed = True
+            else:
+                allowed = str(row[0]).lower() == "active"
+            connection.commit()
+        return allowed
 
     def revoke_role(self, user_id, role, assigned_by=None):
         with self._connection() as connection:
