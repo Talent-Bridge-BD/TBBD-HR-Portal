@@ -2,7 +2,8 @@
 
 ## Overview
 
-TBBD HR Portal is committed to maintaining the confidentiality, integrity, and availability of enterprise systems, applications, data, and services.
+TBBD HR Portal is committed to maintaining the confidentiality, integrity, and
+availability of enterprise systems, applications, data, and services.
 
 This repository follows secure software development practices aligned with:
 
@@ -14,19 +15,19 @@ This repository follows secure software development practices aligned with:
 
 ---
 
-# Supported Versions
+## Supported Versions
 
-| Version | Supported |
-|---------|-----------|
-| Main Branch | ✅ Yes |
-| Development Branch | ✅ Yes |
-| Legacy Releases | ❌ No |
+| Version            | Supported |
+| ------------------ | --------- |
+| Main Branch        | ✅ Yes    |
+| Development Branch | ✅ Yes    |
+| Legacy Releases    | ❌ No     |
 
 Security updates and vulnerability fixes are provided for actively maintained branches.
 
 ---
 
-# Security Principles
+## Security Principles
 
 TBBD HR Portal follows these core security principles:
 
@@ -43,11 +44,11 @@ TBBD HR Portal follows these core security principles:
 
 ---
 
-# Platform Security
+## Platform Security
 
 Security controls include:
 
-## Identity and Access Management
+### Identity and Access Management
 
 - Microsoft Entra ID authentication
 - Conditional Access policies
@@ -56,7 +57,7 @@ Security controls include:
 - Identity governance
 - Privileged access management
 
-## Application Security
+### Application Security
 
 - Secure application development practices
 - Dependency security monitoring
@@ -65,7 +66,7 @@ Security controls include:
 - Input validation
 - Secure configuration management
 
-## Cloud Security
+### Cloud Security
 
 - Azure Role-Based Access Control
 - Azure Key Vault secret management
@@ -74,7 +75,7 @@ Security controls include:
 - Infrastructure as Code validation
 - Secure Azure resource configuration
 
-## DevSecOps Security
+### DevSecOps Security
 
 - GitHub Secret Scanning
 - GitHub Dependabot
@@ -85,11 +86,11 @@ Security controls include:
 
 ---
 
-# Secure Development Practices
+## Secure Development Practices
 
 Contributors and maintainers must follow secure development practices.
 
-## Do:
+### Do
 
 - Keep dependencies updated
 - Review pull requests before merging
@@ -99,7 +100,7 @@ Contributors and maintainers must follow secure development practices.
 - Follow approved architecture patterns
 - Report security issues responsibly
 
-## Do Not:
+### Do Not
 
 - Commit passwords or credentials
 - Store API keys in source code
@@ -109,7 +110,7 @@ Contributors and maintainers must follow secure development practices.
 
 ---
 
-# Vulnerability Reporting
+## Vulnerability Reporting
 
 If you discover a security vulnerability, please do not disclose it publicly.
 
@@ -126,7 +127,7 @@ Please include:
 
 ---
 
-# Security Contact
+## Security Contact
 
 Security issues should be reported through:
 
@@ -136,13 +137,14 @@ Security issues should be reported through:
 
 Repository:
 
-https://github.com/Talent-Bridge-BD/TBBD-HR-Portal
+[TBBD-HR-Portal GitHub repository](https://github.com/Talent-Bridge-BD/TBBD-HR-Portal)
 
 ---
 
-# Responsible Disclosure
+## Responsible Disclosure
 
-TBBD appreciates responsible disclosure from security researchers, contributors, and community members.
+TBBD appreciates responsible disclosure from security researchers,
+contributors, and community members.
 
 We will:
 
@@ -155,9 +157,10 @@ Please allow reasonable time for investigation and remediation before public dis
 
 ---
 
-# Compliance and Governance
+## Compliance and Governance
 
-TBBD HR Portal follows enterprise governance, security, and compliance practices aligned with:
+TBBD HR Portal follows enterprise governance, security, and compliance
+practices aligned with:
 
 - Microsoft Security Best Practices
 - Azure Security Recommendations
@@ -169,7 +172,7 @@ TBBD HR Portal follows enterprise governance, security, and compliance practices
 
 ---
 
-# Security Monitoring
+## Security Monitoring
 
 Security monitoring includes:
 
@@ -183,11 +186,15 @@ Security monitoring includes:
 
 ---
 
-# Administrative Accounts
+## Administrative Accounts
 
-Repository administration is performed using designated administrative and automation identities.
+Repository administration is performed using designated administrative and
+automation identities.
 
-## LTBD-Admin
+Administrative identities are used exclusively for governance and automation
+purposes and are not part of application runtime operations.
+
+### TBBD-Admin
 
 Primary administrative identity responsible for:
 
@@ -200,36 +207,32 @@ Primary administrative identity responsible for:
 
 ---
 
-## MoazzemHossain-bot
+### TBBD-Bot
 
 Automation identity responsible for:
 
 - GitHub Actions
-- CI/CD automation
-- Deployment automation
-- Scheduled workflows
-- Repository automation
+- CI/CD operations
+- Azure DevOps integrations
+- Workflow and deployment automation
+- Repository maintenance
 - Operational automation
 
 ---
 
-Administrative identities are used exclusively for governance and automation purposes and are not part of application runtime operations.
-
----
-
-# Security Ownership
+## Security Ownership
 
 Security governance is managed by:
 
-**Organization**
+### Organization
 
 Talent-Bridge-BD
 
-**Company**
+### Company
 
 Loyal Trade Management Ltd. (LTBD)
 
-**Repository**
+### Repository
 
 TBBD-HR-Portal
 
@@ -243,7 +246,7 @@ Security responsibilities:
 
 ---
 
-# Security Resources
+## Security Resources
 
 Repository security features include:
 
@@ -256,7 +259,7 @@ Repository security features include:
 
 ---
 
-# License
+## License
 
 Copyright (c) 2026 Loyal Trade Management Ltd. (LTBD)
 

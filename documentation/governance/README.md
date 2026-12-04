@@ -1,18 +1,24 @@
 # Governance Documentation
 
-> Enterprise governance documentation for the **TBBD HR Portal**, providing policies, standards, compliance guidance, Responsible AI principles, and governance frameworks supporting secure and sustainable platform operations.
+> Enterprise governance documentation for the **TBBD HR Portal**, providing
+> policies, standards, compliance guidance, Responsible AI principles, and
+> governance frameworks supporting secure and sustainable platform operations.
 
 ---
 
-# Overview
+## Overview
 
-The Governance documentation establishes the principles, policies, standards, and management practices that guide the planning, implementation, operation, and continuous improvement of the TBBD HR Portal.
+The Governance documentation establishes the principles, policies,
+standards, and management practices that guide the planning,
+implementation, operation, and continuous improvement of the TBBD HR Portal.
 
-Governance ensures that technology decisions align with business objectives while maintaining security, compliance, operational excellence, and responsible use of Microsoft cloud technologies and Artificial Intelligence.
+Governance ensures that technology decisions align with business
+objectives while maintaining security, compliance, operational excellence,
+and responsible use of Microsoft cloud technologies and Artificial Intelligence.
 
 ---
 
-# Objectives
+## Objectives
 
 The Governance documentation aims to:
 
@@ -27,20 +33,20 @@ The Governance documentation aims to:
 
 ---
 
-# Governance Areas
+## Governance Areas
 
 | Area | Description |
-|------|-------------|
+| ---- | ----------- |
 | Governance Framework | Enterprise governance model and operating principles |
 | Responsible AI | Principles and controls for AI services |
 | Compliance | Regulatory and organizational compliance guidance |
 | Risk Management | Risk identification, assessment, and mitigation |
 | Data Governance | Data ownership, quality, protection, and lifecycle |
-| Enterprise Standards | Documentation, development, architecture, and operational standards |
+| Enterprise Standards | Development, architecture, and platform standards |
 
 ---
 
-# Governance Principles
+## Governance Principles
 
 The TBBD HR Portal follows these governance principles:
 
@@ -57,7 +63,7 @@ The TBBD HR Portal follows these governance principles:
 
 ---
 
-# Governance Structure
+## Governance Structure
 
 ```text
 Executive Leadership
@@ -79,10 +85,10 @@ Platform Users
 
 ---
 
-# Documentation Library
+## Documentation Library
 
 | Document | Purpose |
-|----------|---------|
+| -------- | ------- |
 | Governance-Framework.md | Enterprise governance model |
 | Responsible-AI.md | AI governance principles and controls |
 | Compliance.md | Compliance framework and requirements |
@@ -92,7 +98,7 @@ Platform Users
 
 ---
 
-# Governance Lifecycle
+## Governance Lifecycle
 
 ```text
 Plan
@@ -118,7 +124,7 @@ Improve
 
 ---
 
-# Related Documentation
+## Related Documentation
 
 ### Architecture
 
@@ -142,7 +148,7 @@ Improve
 
 ---
 
-# Review Process
+## Review Process
 
 Governance documentation should be reviewed when:
 
@@ -157,10 +163,10 @@ A formal governance review should be performed at least quarterly.
 
 ---
 
-# Revision History
+## Revision History
 
 | Version | Date | Description |
-|---------|------|-------------|
+| ------- | ----------- | --------------- |
 | 1.0.0 | August 2026 | Initial release |
 
 ---

@@ -311,7 +311,7 @@ The project uses the following technologies and development tools.
 ### Frontend
 
 | Technology | Purpose |
-|---|---|
+| --- | --- |
 | React 19 | User interface development |
 | Vite | Frontend development and build tooling |
 | JavaScript | Application logic |
@@ -321,7 +321,7 @@ The project uses the following technologies and development tools.
 ### Backend
 
 | Technology | Purpose |
-|---|---|
+| --- | --- |
 | Python 3.11 | Backend programming language |
 | FastAPI | REST API framework |
 | Uvicorn | ASGI application server |
@@ -332,7 +332,7 @@ The project uses the following technologies and development tools.
 ### Microsoft Azure and Cloud SDKs
 
 | Technology | Purpose |
-|---|---|
+| --- | --- |
 | Microsoft Azure App Service | Application hosting |
 | Microsoft Entra ID | Workforce identity and access management |
 | Microsoft Entra External ID | Candidate and Employer identity authentication |
@@ -350,7 +350,7 @@ configuration and implementation within the application.
 ### Development and Infrastructure
 
 | Technology | Purpose |
-|---|---|
+| --- | --- |
 | Docker | Containerization |
 | Node.js 20 | Frontend runtime and tooling |
 | npm | JavaScript package management |
@@ -369,7 +369,7 @@ platform.
 The configured environment includes the following services and components.
 
 | Azure Service / Component | Purpose |
-|---|---|
+| --- | --- |
 | Azure App Service | Hosts the TBBD HR Portal application |
 | Azure SQL | Application database |
 | Microsoft Entra ID workforce tenant | Internal workforce authentication |
@@ -428,11 +428,11 @@ authorization controls to manage access.
 The application supports different authentication paths according to user type.
 
 | User Type | Authentication |
-|---|---|
+| --- | --- |
 | Candidates | Candidate application external identity authentication |
 | Employers | Employer application external identity authentication |
 | Staff | Workforce Microsoft Entra ID authentication |
-| Administrators | Workforce Entra ID and application-level admin authorization |
+| Administrators | Workforce Entra ID & application-level admin authorization |
 
 The workforce and external identity tenants are separate security boundaries.
 
@@ -972,7 +972,7 @@ production readiness.
 The TBBD HR Portal is under active development and continuous improvement.
 
 | Area | Current Status |
-|---|---|
+| --- | --- |
 | Core application architecture | Established |
 | React frontend | Implemented |
 | FastAPI backend | Implemented |
@@ -981,7 +981,7 @@ The TBBD HR Portal is under active development and continuous improvement.
 | Internal Microsoft Entra authentication | Configured |
 | Candidate external identity authentication | Configured |
 | Employer external identity authentication | Configured |
-| Backend role-based authorization | Implemented; regression validation ongoing |
+| Backend role-based authorization | Implemented; regression validation active |
 | Candidate Portal | Implemented; workflow validation ongoing |
 | Employer Portal | Under active development and validation |
 | Employer dashboard | Requires continued validation |
