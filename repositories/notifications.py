@@ -33,6 +33,7 @@ class NotificationRepository(ABC):
         self,
         notification_id: str,
         recipient_user_id: str,
+        organization_ids: set[str] | None = None,
     ) -> Optional[dict]:
         raise NotImplementedError
 
@@ -268,6 +269,7 @@ class SqlNotificationRepository(NotificationRepository):
         self,
         notification_id: str,
         recipient_user_id: str,
+        organization_ids: set[str] | None = None,
     ) -> Optional[dict]:
 
         sql = """
@@ -295,16 +297,36 @@ class SqlNotificationRepository(NotificationRepository):
                 INSERTED.created_at,
                 INSERTED.read_at
             WHERE id = ?
-              AND recipient_user_id = ?;
+              AND recipient_user_id = ?
         """
+
+        parameters: list[object] = [
+            notification_id,
+            recipient_user_id,
+        ]
+
+        if organization_ids is not None:
+            if not organization_ids:
+                return None
+
+            placeholders = ", ".join(
+                "?" for _ in organization_ids
+            )
+
+            sql += f"""
+              AND (
+                  organization_id IS NULL
+                  OR organization_id IN ({placeholders})
+              )
+            """
+
+            parameters.extend(sorted(organization_ids))
+
+        sql += ";"
 
         with self._connection() as connection:
             cursor = connection.cursor()
-            cursor.execute(
-                sql,
-                notification_id,
-                recipient_user_id,
-            )
+            cursor.execute(sql, *parameters)
 
             row = cursor.fetchone()
 
