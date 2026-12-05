@@ -424,10 +424,37 @@ def _get_candidate_external_id_principal(
             {"typ": "sub", "val": principal_id}
         )
 
+    audience_claim = claims.get("aud")
+    if isinstance(audience_claim, str):
+        audiences = [audience_claim]
+    elif isinstance(audience_claim, list):
+        audiences = [
+            value for value in audience_claim
+            if isinstance(value, str) and value.strip()
+        ]
+    else:
+        audiences = []
+
+    group_claim = claims.get("groups")
+    if isinstance(group_claim, str):
+        groups = [group_claim]
+    elif isinstance(group_claim, list):
+        groups = [
+            value for value in group_claim
+            if isinstance(value, str) and value.strip()
+        ]
+    else:
+        groups = []
+
+    for group_id in groups:
+        principal_claims.append({"typ": "groups", "val": group_id})
+
     principal = {
         "id": principal_id,
         "email": email,
-        "groups": [],
+        "tenant_id": claims.get("tid"),
+        "audiences": audiences,
+        "groups": groups,
         "roles": roles,
         "claims": principal_claims,
         "identity_provider": "candidate_external_id",

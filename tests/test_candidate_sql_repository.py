@@ -16,7 +16,7 @@ def make_row(**overrides):
         "email": "candidate@example.test",
         "phone": "01700000000",
         "date_of_birth": date(1995, 4, 12),
-        "address": "House 10, Dhaka",
+        "full_address": "House 10, Dhaka",
         "gender": "Male",
         "nationality": "Bangladeshi",
         "nid_number": "NID-123",
@@ -109,7 +109,7 @@ def test_sql_row_mapping_includes_personal_and_passport_fields():
 def test_sql_row_mapping_handles_null_personal_fields():
     row = make_row(
         date_of_birth=None,
-        address=None,
+        full_address=None,
         gender=None,
         nationality=None,
         nid_number=None,
@@ -122,7 +122,7 @@ def test_sql_row_mapping_handles_null_personal_fields():
     assert profile.date_of_birth is None
     assert profile.full_address == ""
     assert profile.gender == ""
-    assert profile.nationality == "Bangladeshi"
+    assert profile.nationality == ""
     assert profile.nid_number == ""
     assert profile.passport_issue_date is None
     assert profile.passport_expiry_date is None
@@ -231,3 +231,15 @@ def test_save_existing_profile_updates_only_existing_database_columns(monkeypatc
     assert params[18] == date(2032, 1, 14)
     assert params[-1] == "existing-candidate-id"
     assert connection.committed
+
+def test_sql_date_converts_datetime_to_date():
+    from datetime import date, datetime
+
+    from repositories.candidate import SqlCandidateRepository
+
+    value = datetime(2026, 12, 5, 14, 30, 45)
+
+    result = SqlCandidateRepository._sql_date(value)
+
+    assert result == date(2026, 12, 5)
+    assert type(result) is date

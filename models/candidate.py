@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 from typing import Optional
 
@@ -12,12 +11,12 @@ class CandidateProfile:
     last_name: str = ""
     email: str = ""
     phone: str = ""
-    location: str = ""
     date_of_birth: Optional[str] = None
-    gender: str = ""
-    nationality: str = "Bangladeshi"
-    nid_number: str = ""
     full_address: str = ""
+    gender: str = ""
+    nationality: str = ""
+    nid_number: str = ""
+    location: str = ""
 
     # Professional profile
     professional_title: str = ""

@@ -1,13 +1,13 @@
+from __future__ import annotations
+
 import os
 import struct
 
 from azure.identity import AzureCliCredential, DefaultAzureCredential
 
-from models.candidate_education import CandidateEducation
-
 
 class SqlCandidateEducationRepository:
-    """Candidate-owned Education CRUD using Azure SQL authentication."""
+    """Read and save one Education form record for the authenticated candidate."""
 
     SQL_SCOPE = "https://database.windows.net/.default"
     SQL_ACCESS_TOKEN_ATTRIBUTE = 1256
@@ -50,176 +50,196 @@ class SqlCandidateEducationRepository:
         )
         return pyodbc.connect(
             connection_string,
-            attrs_before={self.SQL_ACCESS_TOKEN_ATTRIBUTE: token_struct},
+            attrs_before={
+                self.SQL_ACCESS_TOKEN_ATTRIBUTE: token_struct,
+            },
         )
 
     @staticmethod
-    def _map_row(row) -> CandidateEducation:
-        return CandidateEducation(
-            id=str(row.id),
-            candidate_id=str(row.candidate_id),
-            degree_qualification=row.degree_qualification or "",
-            institution=row.institution or "",
-            field_of_study=row.field_of_study,
-            start_date=row.start_date,
-            end_date=row.end_date,
-            description=row.description,
-            created_at=row.created_at,
-            updated_at=row.updated_at,
-        )
+    def _map_row(row) -> dict:
+        return {
+            "highest_education": row.degree_qualification or "",
+            "institution_name": row.institution or "",
+            "field_of_study": row.field_of_study or "",
+            "passing_year": (
+                str(row.passing_year)
+                if row.passing_year is not None
+                else ""
+            ),
+            "gpa_result": row.result_gpa or "",
+        }
 
-    def list_education(self, candidate_id: str) -> list[CandidateEducation]:
+    def get_education(self, user_id: str) -> dict:
         sql = """
-        SELECT
-            e.id, e.candidate_id, e.degree_qualification, e.institution,
-            e.field_of_study, e.start_date, e.end_date, e.description,
-            e.created_at, e.updated_at
+        SELECT TOP (1)
+            e.degree_qualification,
+            e.institution,
+            e.field_of_study,
+            e.passing_year,
+            e.result_gpa
         FROM dbo.candidate_education AS e
-        INNER JOIN dbo.candidates AS c ON c.id = e.candidate_id
+        INNER JOIN dbo.candidates AS c
+            ON c.id = e.candidate_id
         WHERE c.entra_object_id = ?
-        ORDER BY e.end_date DESC, e.start_date DESC, e.created_at DESC;
+        ORDER BY e.updated_at DESC, e.created_at DESC, e.id DESC;
         """
         with self._connection() as connection:
             cursor = connection.cursor()
-            cursor.execute(sql, candidate_id)
-            rows = cursor.fetchall()
-        return [self._map_row(row) for row in rows]
-
-    def create_education(
-        self,
-        candidate_id: str,
-        degree_qualification: str | None,
-        institution: str | None,
-        field_of_study: str | None,
-        start_date,
-        end_date,
-        description: str | None,
-    ) -> CandidateEducation:
-        # Existing database columns degree_qualification and institution
-        # are NOT NULL. Store omitted values as empty strings, not NULL.
-        degree_value = (degree_qualification or "").strip()
-        institution_value = (institution or "").strip()
-        sql = """
-        INSERT INTO dbo.candidate_education (
-            candidate_id, degree_qualification, institution, field_of_study,
-            start_date, end_date, description
-        )
-        OUTPUT
-            INSERTED.id, INSERTED.candidate_id,
-            INSERTED.degree_qualification, INSERTED.institution,
-            INSERTED.field_of_study, INSERTED.start_date, INSERTED.end_date,
-            INSERTED.description, INSERTED.created_at, INSERTED.updated_at
-        SELECT c.id, ?, ?, ?, ?, ?, ?
-        FROM dbo.candidates AS c
-        WHERE c.entra_object_id = ?;
-        """
-        with self._connection() as connection:
-            cursor = connection.cursor()
-            cursor.execute(
-                sql,
-                degree_value,
-                institution_value,
-                field_of_study,
-                start_date,
-                end_date,
-                description,
-                candidate_id,
-            )
+            cursor.execute(sql, user_id)
             row = cursor.fetchone()
-            if row is None:
-                connection.rollback()
-                raise ValueError("Candidate profile not found")
-            connection.commit()
+
+        if row is None:
+            return self.empty_education()
+
         return self._map_row(row)
 
-    def update_education(
-        self,
-        candidate_id: str,
-        education_id: str,
-        degree_qualification: str | None,
-        institution: str | None,
-        field_of_study: str | None,
-        start_date,
-        end_date,
-        description: str | None,
-    ) -> CandidateEducation | None:
-        degree_value = (
-            degree_qualification.strip()
-            if degree_qualification is not None
-            else None
+    def save_education(self, user_id: str, education: dict) -> dict:
+        highest_education = self._clean(education.get("highest_education"))
+        institution = self._clean(education.get("institution_name"))
+        field_of_study = self._clean(education.get("field_of_study"))
+        passing_year = self._clean(education.get("passing_year"))
+        result_gpa = self._clean(education.get("gpa_result"))
+
+        if passing_year:
+            try:
+                year = int(passing_year)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Passing year must be a valid year.") from exc
+
+            if year < 1950 or year > 2100:
+                raise ValueError("Passing year must be between 1950 and 2100.")
+        else:
+            year = None
+
+        values = (
+            highest_education or None,
+            institution or None,
+            field_of_study or None,
+            year,
+            result_gpa or None,
         )
-        institution_value = (
-            institution.strip()
-            if institution is not None
-            else None
-        )
-        sql = """
-        UPDATE e
-        SET
-            degree_qualification = COALESCE(?, e.degree_qualification),
-            institution = COALESCE(?, e.institution),
-            field_of_study = COALESCE(?, e.field_of_study),
-            start_date = COALESCE(?, e.start_date),
-            end_date = COALESCE(?, e.end_date),
-            description = COALESCE(?, e.description),
-            updated_at = SYSUTCDATETIME()
-        FROM dbo.candidate_education AS e
-        INNER JOIN dbo.candidates AS c ON c.id = e.candidate_id
-        WHERE e.id = ? AND c.entra_object_id = ?;
-        """
+
         with self._connection() as connection:
             cursor = connection.cursor()
+
+            # Lock the unique candidate row for this transaction. The lock
+            # serializes concurrent education saves for the same candidate.
             cursor.execute(
-                sql,
-                degree_value,
-                institution_value,
-                field_of_study,
-                start_date,
-                end_date,
-                description,
-                education_id,
-                candidate_id,
+                """
+                SELECT
+                    c.id AS candidate_id,
+                    e.id AS education_id
+                FROM dbo.candidates AS c WITH (UPDLOCK, HOLDLOCK)
+                LEFT JOIN dbo.candidate_education AS e
+                    ON e.candidate_id = c.id
+                WHERE c.entra_object_id = ?
+                ORDER BY
+                    e.updated_at DESC,
+                    e.created_at DESC,
+                    e.id DESC;
+                """,
+                user_id,
             )
-            if cursor.rowcount == 0:
-                connection.rollback()
-                return None
+            existing = cursor.fetchone()
+
+            if existing is None:
+                raise ValueError(
+                    "Candidate record was not found. Save the candidate "
+                    "profile before saving Education."
+                )
+
+            if existing.education_id is not None:
+                cursor.execute(
+                    """
+                    UPDATE dbo.candidate_education
+                    SET degree_qualification = ?,
+                        institution = ?,
+                        field_of_study = ?,
+                        passing_year = ?,
+                        result_gpa = ?,
+                        updated_at = SYSUTCDATETIME()
+                    WHERE id = ? AND candidate_id = ?;
+                    """,
+                    *values,
+                    existing.education_id,
+                    existing.candidate_id,
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO dbo.candidate_education
+                        (candidate_id, degree_qualification, institution,
+                         field_of_study, passing_year, result_gpa,
+                         created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, SYSUTCDATETIME(),
+                            SYSUTCDATETIME());
+                    """,
+                    existing.candidate_id,
+                    *values,
+                )
+
             connection.commit()
 
-        return self._get_education(candidate_id, education_id)
+        return {
+            "highest_education": highest_education,
+            "institution_name": institution,
+            "field_of_study": field_of_study,
+            "passing_year": str(year) if year is not None else "",
+            "gpa_result": result_gpa,
+        }
 
-    def _get_education(
-        self,
-        candidate_id: str,
-        education_id: str,
-    ) -> CandidateEducation | None:
-        sql = """
-        SELECT
-            e.id, e.candidate_id, e.degree_qualification, e.institution,
-            e.field_of_study, e.start_date, e.end_date, e.description,
-            e.created_at, e.updated_at
-        FROM dbo.candidate_education AS e
-        INNER JOIN dbo.candidates AS c ON c.id = e.candidate_id
-        WHERE e.id = ? AND c.entra_object_id = ?;
-        """
-        with self._connection() as connection:
-            cursor = connection.cursor()
-            cursor.execute(sql, education_id, candidate_id)
-            row = cursor.fetchone()
-        return self._map_row(row) if row is not None else None
 
-    def delete_education(self, candidate_id: str, education_id: str) -> bool:
-        sql = """
-        DELETE e
-        FROM dbo.candidate_education AS e
-        INNER JOIN dbo.candidates AS c ON c.id = e.candidate_id
-        WHERE e.id = ? AND c.entra_object_id = ?;
-        """
-        with self._connection() as connection:
-            cursor = connection.cursor()
-            cursor.execute(sql, education_id, candidate_id)
-            deleted = cursor.rowcount > 0
-            if deleted:
-                connection.commit()
-            else:
-                connection.rollback()
-        return deleted
+    @staticmethod
+    def _clean(value) -> str:
+        if value is None:
+            return ""
+        return str(value).strip()
+
+    @staticmethod
+    def empty_education() -> dict:
+        return {
+            "highest_education": "",
+            "institution_name": "",
+            "field_of_study": "",
+            "passing_year": "",
+            "gpa_result": "",
+        }
+
+
+class InMemoryCandidateEducationRepository:
+    """Test-only Education store; does not connect to SQL."""
+
+    def __init__(self):
+        self._education: dict[str, dict] = {}
+
+    @staticmethod
+    def empty_education() -> dict:
+        return {
+            "highest_education": "",
+            "institution_name": "",
+            "field_of_study": "",
+            "passing_year": "",
+            "gpa_result": "",
+        }
+
+    def get_education(self, user_id: str) -> dict:
+        return dict(self._education.get(user_id, self.empty_education()))
+
+    def save_education(self, user_id: str, education: dict) -> dict:
+        values = self.empty_education()
+        for key in values:
+            value = education.get(key)
+            values[key] = "" if value is None else str(value).strip()
+
+        year = values["passing_year"]
+        if year:
+            try:
+                year_number = int(year)
+            except ValueError as exc:
+                raise ValueError("Passing year must be a valid year.") from exc
+            if year_number < 1950 or year_number > 2100:
+                raise ValueError("Passing year must be between 1950 and 2100.")
+            values["passing_year"] = str(year_number)
+
+        self._education[user_id] = values
+        return dict(values)

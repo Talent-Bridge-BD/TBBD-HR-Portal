@@ -1,25 +1,21 @@
-from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
-from pydantic import ValidationError
 
-from api.candidate import CandidateEducationRequest
-from repositories.candidate_education import SqlCandidateEducationRepository
+from repositories.candidate_education import (
+    InMemoryCandidateEducationRepository,
+    SqlCandidateEducationRepository,
+)
 
 
 def make_row(**overrides):
     values = {
         "id": "education-001",
-        "candidate_id": "candidate-db-001",
-        "degree_qualification": "",
-        "institution": "",
-        "field_of_study": None,
-        "start_date": None,
-        "end_date": None,
-        "description": None,
-        "created_at": datetime(2026, 1, 1),
-        "updated_at": datetime(2026, 1, 1),
+        "degree_qualification": "Bachelor",
+        "institution": "Test University",
+        "field_of_study": "Computer Science",
+        "passing_year": 2022,
+        "result_gpa": "3.75",
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -30,36 +26,19 @@ class FakeCursor:
         self.rows = list(rows or [])
         self.rowcount = rowcount
         self.calls = []
-        self.last_row = None
 
     def execute(self, sql, *params):
         self.calls.append((sql, params))
-        normalized = " ".join(sql.split()).upper()
-
-        if normalized.startswith("INSERT INTO DBO.CANDIDATE_EDUCATION"):
-            self.last_row = self.rows.pop(0) if self.rows else None
-        elif normalized.startswith("SELECT"):
-            self.last_row = self.rows.pop(0) if self.rows else None
-
         return self
 
     def fetchone(self):
-        return self.last_row
-
-    def fetchall(self):
-        rows = []
-        if self.last_row is not None:
-            rows.append(self.last_row)
-        rows.extend(self.rows)
-        self.rows = []
-        return rows
+        return self.rows.pop(0) if self.rows else None
 
 
 class FakeConnection:
     def __init__(self, cursor):
         self._cursor = cursor
         self.committed = False
-        self.rolled_back = False
 
     def __enter__(self):
         return self
@@ -73,207 +52,245 @@ class FakeConnection:
     def commit(self):
         self.committed = True
 
-    def rollback(self):
-        self.rolled_back = True
 
-
-def make_repository(monkeypatch, *connections):
+def make_repository(monkeypatch, cursor):
     repository = SqlCandidateEducationRepository.__new__(
         SqlCandidateEducationRepository
     )
-    connection_iter = iter(connections)
+    connection = FakeConnection(cursor)
     monkeypatch.setattr(
         repository,
         "_connection",
-        lambda: next(connection_iter),
+        lambda: connection,
     )
-    return repository
+    return repository, connection
 
 
-def test_education_request_allows_every_field_to_be_omitted():
-    payload = CandidateEducationRequest()
+def test_empty_education_has_current_api_fields():
+    education = SqlCandidateEducationRepository.empty_education()
 
-    assert payload.degree_qualification is None
-    assert payload.institution is None
-    assert payload.field_of_study is None
-    assert payload.start_date is None
-    assert payload.end_date is None
-    assert payload.description is None
+    assert education == {
+        "highest_education": "",
+        "institution_name": "",
+        "field_of_study": "",
+        "passing_year": "",
+        "gpa_result": "",
+    }
 
 
-def test_education_request_normalizes_blank_optional_text():
-    payload = CandidateEducationRequest(
-        degree_qualification="  ",
-        institution="  ",
-        field_of_study=" Computer Science ",
-        description="  ",
+def test_row_mapping_uses_current_api_field_names():
+    education = SqlCandidateEducationRepository._map_row(make_row())
+
+    assert education == {
+        "highest_education": "Bachelor",
+        "institution_name": "Test University",
+        "field_of_study": "Computer Science",
+        "passing_year": "2022",
+        "gpa_result": "3.75",
+    }
+
+
+def test_row_mapping_handles_null_values():
+    education = SqlCandidateEducationRepository._map_row(
+        make_row(
+            degree_qualification=None,
+            institution=None,
+            field_of_study=None,
+            passing_year=None,
+            result_gpa=None,
+        )
     )
 
-    assert payload.degree_qualification is None
-    assert payload.institution is None
-    assert payload.field_of_study == "Computer Science"
-    assert payload.description is None
+    assert education == {
+        "highest_education": "",
+        "institution_name": "",
+        "field_of_study": "",
+        "passing_year": "",
+        "gpa_result": "",
+    }
 
 
-def test_education_request_accepts_optional_iso_dates():
-    payload = CandidateEducationRequest(
-        start_date="2020-01-01",
-        end_date="2024-12-31",
+def test_get_education_scopes_query_to_candidate_identity(monkeypatch):
+    cursor = FakeCursor(rows=[make_row()])
+    repository, _ = make_repository(monkeypatch, cursor)
+
+    result = repository.get_education("entra-candidate-001")
+
+    sql, params = cursor.calls[0]
+
+    assert "FROM dbo.candidate_education AS e" in sql
+    assert "INNER JOIN dbo.candidates AS c" in sql
+    assert "WHERE c.entra_object_id = ?" in sql
+    assert params == ("entra-candidate-001",)
+    assert result["highest_education"] == "Bachelor"
+    assert result["institution_name"] == "Test University"
+
+
+def test_get_education_returns_empty_profile_when_no_record_exists(
+    monkeypatch,
+):
+    cursor = FakeCursor(rows=[])
+    repository, _ = make_repository(monkeypatch, cursor)
+
+    result = repository.get_education("candidate-without-education")
+
+    assert result == repository.empty_education()
+
+
+def test_save_education_updates_existing_record(monkeypatch):
+    cursor = FakeCursor(
+        rows=[SimpleNamespace(candidate_id="candidate-db-id", education_id="education-existing")]
     )
-    payload.validate_date_range()
+    repository, connection = make_repository(monkeypatch, cursor)
 
-    assert payload.start_date == "2020-01-01"
-    assert payload.end_date == "2024-12-31"
+    result = repository.save_education(
+        "entra-candidate-001",
+        {
+            "highest_education": " Master ",
+            "institution_name": " Test University ",
+            "field_of_study": " Data Science ",
+            "passing_year": "2024",
+            "gpa_result": "3.90",
+        },
+    )
+
+    assert len(cursor.calls) == 2
+
+    select_sql, select_params = cursor.calls[0]
+    update_sql, update_params = cursor.calls[1]
+
+    assert "WHERE c.entra_object_id = ?" in select_sql
+    assert "UPDLOCK, HOLDLOCK" in select_sql
+    assert "e.id DESC" in select_sql
+    assert select_params == ("entra-candidate-001",)
+    assert "UPDATE dbo.candidate_education" in update_sql
+    assert update_params == (
+        "Master",
+        "Test University",
+        "Data Science",
+        2024,
+        "3.90",
+        "education-existing",
+        "candidate-db-id",
+    )
+    assert connection.committed
+    assert result == {
+        "highest_education": "Master",
+        "institution_name": "Test University",
+        "field_of_study": "Data Science",
+        "passing_year": "2024",
+        "gpa_result": "3.90",
+    }
+
+
+def test_save_education_inserts_when_no_record_exists(monkeypatch):
+    cursor = FakeCursor(
+        rows=[SimpleNamespace(candidate_id="candidate-db-id", education_id=None)],
+        rowcount=1,
+    )
+    repository, connection = make_repository(monkeypatch, cursor)
+
+    result = repository.save_education(
+        "entra-candidate-001",
+        {
+            "highest_education": "Bachelor",
+            "institution_name": "University",
+            "field_of_study": "Engineering",
+            "passing_year": "2022",
+            "gpa_result": "3.50",
+        },
+    )
+
+    assert len(cursor.calls) == 2
+
+    select_sql, select_params = cursor.calls[0]
+    insert_sql, insert_params = cursor.calls[1]
+
+    assert "WHERE c.entra_object_id = ?" in select_sql
+    assert "UPDLOCK, HOLDLOCK" in select_sql
+    assert "e.id DESC" in select_sql
+    assert select_params == ("entra-candidate-001",)
+    assert "INSERT INTO dbo.candidate_education" in insert_sql
+    assert "VALUES (?, ?, ?, ?, ?, ?" in insert_sql
+    assert insert_params == (
+        "candidate-db-id",
+        "Bachelor",
+        "University",
+        "Engineering",
+        2022,
+        "3.50",
+    )
+    assert connection.committed
+    assert result["passing_year"] == "2022"
+
+
+def test_save_education_rejects_insert_when_candidate_is_missing(
+    monkeypatch,
+):
+    cursor = FakeCursor(rows=[], rowcount=0)
+    repository, connection = make_repository(monkeypatch, cursor)
+
+    with pytest.raises(ValueError, match="Candidate record was not found"):
+        repository.save_education(
+            "missing-candidate",
+            {"highest_education": "Bachelor"},
+        )
+
+    assert not connection.committed
 
 
 @pytest.mark.parametrize(
-    ("start_date", "end_date"),
-    [
-        ("2024-01-01", "2020-01-01"),
-        ("not-a-date", None),
-        (None, "2026-02-30"),
-    ],
+    "passing_year",
+    ["not-a-year", "1949", "2101"],
 )
-def test_education_request_rejects_invalid_dates_or_ranges(
-    start_date, end_date
-):
-    if start_date == "2024-01-01":
-        payload = CandidateEducationRequest(
-            start_date=start_date,
-            end_date=end_date,
-        )
-        with pytest.raises(ValueError, match="End date cannot be before"):
-            payload.validate_date_range()
-    else:
-        with pytest.raises(ValidationError):
-            CandidateEducationRequest(
-                start_date=start_date,
-                end_date=end_date,
-            )
-
-
-def test_row_mapping_displays_required_text_columns_as_blank_when_empty():
-    education = SqlCandidateEducationRepository._map_row(make_row())
-
-    assert education.degree_qualification == ""
-    assert education.institution == ""
-    assert education.field_of_study is None
-    assert education.start_date is None
-    assert education.end_date is None
-
-
-def test_list_education_scopes_query_to_candidate_identity(monkeypatch):
-    cursor = FakeCursor(rows=[make_row()])
-    connection = FakeConnection(cursor)
-    repository = make_repository(monkeypatch, connection)
-
-    result = repository.list_education("entra-candidate-001")
-
-    sql, params = cursor.calls[0]
-    assert "INNER JOIN dbo.candidates AS c ON c.id = e.candidate_id" in sql
-    assert "WHERE c.entra_object_id = ?" in sql
-    assert params == ("entra-candidate-001",)
-    assert len(result) == 1
-    assert result[0].id == "education-001"
-
-
-def test_create_education_allows_empty_fields_and_scopes_candidate(
-    monkeypatch,
-):
-    cursor = FakeCursor(rows=[make_row()])
-    connection = FakeConnection(cursor)
-    repository = make_repository(monkeypatch, connection)
-
-    saved = repository.create_education(
-        "entra-candidate-001",
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
+def test_sql_repository_rejects_invalid_passing_year(passing_year):
+    repository = SqlCandidateEducationRepository.__new__(
+        SqlCandidateEducationRepository
     )
 
-    sql, params = cursor.calls[0]
-    assert "INSERT INTO dbo.candidate_education" in sql
-    assert "WHERE c.entra_object_id = ?" in sql
-    assert params == (
-        "",
-        "",
-        None,
-        None,
-        None,
-        None,
-        "entra-candidate-001",
-    )
-    assert connection.committed
-    assert saved.degree_qualification == ""
-    assert saved.institution == ""
-
-
-def test_create_education_rolls_back_if_candidate_is_not_found(monkeypatch):
-    cursor = FakeCursor(rows=[])
-    connection = FakeConnection(cursor)
-    repository = make_repository(monkeypatch, connection)
-
-    with pytest.raises(ValueError, match="Candidate profile not found"):
-        repository.create_education(
-            "missing-candidate",
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
+    with pytest.raises(ValueError):
+        repository.save_education(
+            "candidate-001",
+            {"passing_year": passing_year},
         )
 
-    assert connection.rolled_back
-    assert not connection.committed
 
+def test_in_memory_repository_saves_and_reads_candidate_education():
+    repository = InMemoryCandidateEducationRepository()
 
-def test_update_education_scopes_record_to_candidate(monkeypatch):
-    cursor = FakeCursor(rowcount=0)
-    connection = FakeConnection(cursor)
-    repository = make_repository(monkeypatch, connection)
-
-    result = repository.update_education(
-        "entra-candidate-001",
-        "education-001",
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
+    saved = repository.save_education(
+        "candidate-001",
+        {
+            "highest_education": " Bachelor ",
+            "institution_name": " University ",
+            "field_of_study": " Computer Science ",
+            "passing_year": "2023",
+            "gpa_result": "3.80",
+        },
     )
 
-    sql, params = cursor.calls[0]
-    assert "WHERE e.id = ? AND c.entra_object_id = ?" in sql
-    assert params[-2:] == (
-        "education-001",
-        "entra-candidate-001",
-    )
-    assert result is None
-    assert connection.rolled_back
-    assert not connection.committed
-
-
-def test_delete_education_scopes_record_to_candidate(monkeypatch):
-    cursor = FakeCursor(rowcount=0)
-    connection = FakeConnection(cursor)
-    repository = make_repository(monkeypatch, connection)
-
-    deleted = repository.delete_education(
-        "entra-candidate-001",
-        "education-owned-by-someone-else",
+    assert saved == {
+        "highest_education": "Bachelor",
+        "institution_name": "University",
+        "field_of_study": "Computer Science",
+        "passing_year": "2023",
+        "gpa_result": "3.80",
+    }
+    assert repository.get_education("candidate-001") == saved
+    assert repository.get_education("another-candidate") == (
+        repository.empty_education()
     )
 
-    sql, params = cursor.calls[0]
-    assert "WHERE e.id = ? AND c.entra_object_id = ?" in sql
-    assert params == (
-        "education-owned-by-someone-else",
-        "entra-candidate-001",
-    )
-    assert not deleted
-    assert connection.rolled_back
-    assert not connection.committed
+
+@pytest.mark.parametrize(
+    "passing_year",
+    ["not-a-year", "1949", "2101"],
+)
+def test_in_memory_repository_rejects_invalid_passing_year(passing_year):
+    repository = InMemoryCandidateEducationRepository()
+
+    with pytest.raises(ValueError):
+        repository.save_education(
+            "candidate-001",
+            {"passing_year": passing_year},
+        )

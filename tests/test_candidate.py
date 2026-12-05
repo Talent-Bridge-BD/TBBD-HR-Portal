@@ -6,27 +6,22 @@ from fastapi.testclient import TestClient
 
 from main import app
 from api import candidate as candidate_api
-from repositories.application_roles import InMemoryApplicationRoleRepository
 from repositories.candidate import InMemoryCandidateRepository
 from repositories.candidate_approvals import InMemoryCandidateApprovalRepository
+from repositories.candidate_education import InMemoryCandidateEducationRepository
+from repositories.application_roles import InMemoryApplicationRoleRepository
 from services.candidate import CandidateService
-
-
-class MockCandidateApprovalRepository:
-    """Test-only approval repository; avoids a live Azure SQL dependency."""
-
-    def ensure_candidate(self, principal_id):
-        return {"approval_status": "approved"}
 
 
 candidate_api._repository = InMemoryCandidateRepository()
 candidate_api._service = CandidateService(candidate_api._repository)
 candidate_api._approval_repository = InMemoryCandidateApprovalRepository()
+candidate_api._education_repository = InMemoryCandidateEducationRepository()
 candidate_api._application_role_repository = InMemoryApplicationRoleRepository()
 
 client = TestClient(app)
 
-CANDIDATE_GROUP_ID = "0869b2d7-2fa1-4c4a-acfd-f5370cf955a6"
+CANDIDATE_GROUP_ID = "443cfbbd-a0ca-4d61-a6ac-038551562b94"
 
 
 def build_principal_header():
@@ -34,10 +29,7 @@ def build_principal_header():
         "auth_typ": "aad",
         "claims": [
             {
-                "typ": (
-                    "http://schemas.microsoft.com/identity/claims/"
-                    "objectidentifier"
-                ),
+                "typ": "http://schemas.microsoft.com/identity/claims/objectidentifier",
                 "val": "test-principal-001",
             },
             {
@@ -86,7 +78,6 @@ def candidate_headers():
 def test_candidate_profile_requires_authenticated_identity():
     original_local_auth = os.environ.get("TBBD_LOCAL_AUTH")
     os.environ["TBBD_LOCAL_AUTH"] = "0"
-
     try:
         response = client.get("/api/candidate/profile")
     finally:
@@ -94,9 +85,7 @@ def test_candidate_profile_requires_authenticated_identity():
             os.environ.pop("TBBD_LOCAL_AUTH", None)
         else:
             os.environ["TBBD_LOCAL_AUTH"] = original_local_auth
-
     assert response.status_code == 401
-
 
 def test_candidate_profile_can_be_created_and_retrieved():
     headers = candidate_headers()
@@ -250,3 +239,55 @@ def test_pending_candidate_still_cannot_access_jobs():
 
     response = client.get("/api/candidate/jobs", headers=headers)
     assert response.status_code == 403
+
+def test_candidate_education_can_be_saved_and_reloaded():
+    headers = candidate_headers()
+    payload = {
+        "highest_education": "Bachelor Degree",
+        "institution_name": "Test University",
+        "field_of_study": "Computer Science",
+        "passing_year": "2022",
+        "gpa_result": "3.75",
+    }
+
+    saved = client.put("/api/candidate/education", headers=headers, json=payload)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["education"] == payload
+
+    loaded = client.get("/api/candidate/education", headers=headers)
+    assert loaded.status_code == 200, loaded.text
+    assert loaded.json()["education"] == payload
+
+
+def test_candidate_education_all_fields_may_be_blank():
+    headers = candidate_headers()
+    payload = {
+        "highest_education": "",
+        "institution_name": "",
+        "field_of_study": "",
+        "passing_year": "",
+        "gpa_result": "",
+    }
+
+    saved = client.put("/api/candidate/education", headers=headers, json=payload)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["education"] == payload
+
+    loaded = client.get("/api/candidate/education", headers=headers)
+    assert loaded.status_code == 200, loaded.text
+    assert loaded.json()["education"] == payload
+
+
+def test_candidate_education_rejects_invalid_passing_year():
+    headers = candidate_headers()
+    payload = {
+        "highest_education": "",
+        "institution_name": "",
+        "field_of_study": "",
+        "passing_year": "1900",
+        "gpa_result": "",
+    }
+
+    response = client.put("/api/candidate/education", headers=headers, json=payload)
+    assert response.status_code == 400, response.text
+    assert "between 1950 and 2100" in response.json()["detail"]
