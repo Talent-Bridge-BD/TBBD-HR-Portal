@@ -1,17 +1,14 @@
 # TBBD HR Portal
 
-> The Talent Bridge BD Human Resources platform — a unified digital workplace
-> for recruitment, candidate services, employer access, and internal HR
-> operations.
+**Talent Bridge BD – Human Resources Platform**
 
-![React](https://img.shields.io/badge/Frontend-React%2019-61DAFB?logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Build-Vite-646CFF?logo=vite&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white)
-![Microsoft Azure](https://img.shields.io/badge/Cloud-Microsoft%20Azure-0078D4?logo=microsoftazure&logoColor=white)
-![Microsoft Entra ID](https://img.shields.io/badge/Identity-Microsoft%20Entra%20ID-5E5E5E?logo=microsoft&logoColor=white)
-![Docker](https://img.shields.io/badge/Container-Docker-2496ED?logo=docker&logoColor=white)
-![Status](https://img.shields.io/badge/Project-Active%20Development-orange)
+[![React](https://camo.githubusercontent.com/b18be3d442da7f5c0436e16f02b3c2834482740ca766ce62329f698209f6118f/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f46726f6e74656e642d526561637425323031392d3631444146423f6c6f676f3d7265616374266c6f676f436f6c6f723d626c61636b)](https://react.dev/) [![Vite](https://camo.githubusercontent.com/a1e17920271f040e448f3c773980b1037d0a1534f6b1d7a85e118c0a3f621ecc/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4275696c642d566974652d3634364346463f6c6f676f3d76697465266c6f676f436f6c6f723d7768697465)](https://vite.dev/) [![Python](https://camo.githubusercontent.com/b8085e8806099dbfda4f888c6f19d82d870a329945b9edea38c48acc9ee4ab1/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f507974686f6e2d332e31312d3337373641423f6c6f676f3d707974686f6e266c6f676f436f6c6f723d7768697465)](https://www.python.org/) [![FastAPI](https://camo.githubusercontent.com/813c1f1642dbff177831063cc5cacd57cfd0fd10568bbf0076897318b2f29aa1/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4261636b656e642d466173744150492d3030393638383f6c6f676f3d66617374617069266c6f676f436f6c6f723d7768697465)](https://fastapi.tiangolo.com/) [![Microsoft Azure](https://camo.githubusercontent.com/0cb455dcca5bd216c675183addb0b886eb0b0cec06467439696d686461d31c4f/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f436c6f75642d4d6963726f736f6674253230417a7572652d3030373844343f6c6f676f3d6d6963726f736f6674617a757265266c6f676f436f6c6f723d7768697465)](https://azure.microsoft.com/) [![Microsoft Entra ID](https://camo.githubusercontent.com/5cc9051ee6ad2b124cf15ee029a0bd1a238a6e24f15a1cdae15546d6535fb8c0/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4964656e746974792d4d6963726f736f6674253230456e74726125323049442d3545354535453f6c6f676f3d6d6963726f736f6674266c6f676f436f6c6f723d7768697465)](https://www.microsoft.com/security/business/microsoft-entra) [![Docker](https://camo.githubusercontent.com/307cd7ce7f6e11db8add6b3f78fac61b8f490f1c6b65f435d4169b6f3a833b69/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f436f6e7461696e65722d446f636b65722d3234393645443f6c6f676f3d646f636b6572266c6f676f436f6c6f723d7768697465)](https://www.docker.com/) [![Status](https://camo.githubusercontent.com/c96536eab3d732deb06fdaf283a0075f893fe03df44356b281940e42b3a5ca05/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f50726f6a6563742d416374697665253230446576656c6f706d656e742d6f72616e6765)](https://github.com/Talent-Bridge-BD/TBBD-HR-Portal)
+
+The **TBBD HR Portal** is a unified digital workplace for recruitment, candidate services, employer access, and internal HR operations. It provides secure access for candidates, employers, HR personnel, and administrators through a modern Workplace Hub hosted on Microsoft Azure.
+
+**Repository:** [Talent-Bridge-BD/TBBD-HR-Portal](https://github.com/Talent-Bridge-BD/TBBD-HR-Portal)
+
+**Live Portal:** [https://portal.talentbridgebd.com](https://portal.talentbridgebd.com)
 
 ---
 
@@ -19,13 +16,15 @@
 
 - [Overview](#overview)
 - [About Talent Bridge BD](#about-talent-bridge-bd)
-- [Platform Architecture](#platform-architecture)
-- [Core Portals and User Access](#core-portals-and-user-access)
-- [Key Capabilities](#key-capabilities)
+- [Workplace Hub](#workplace-hub)
+- [Platform Capabilities](#platform-capabilities)
 - [Technology Stack](#technology-stack)
-- [Microsoft Azure Infrastructure](#microsoft-azure-infrastructure)
+- [Solution Architecture](#solution-architecture)
+- [Core Application Architecture](#core-application-architecture)
+- [Azure Infrastructure](#azure-infrastructure)
 - [Authentication and Authorization](#authentication-and-authorization)
-- [Application Architecture](#application-architecture)
+- [Enterprise AI Environment](#enterprise-ai-environment)
+- [Security and Access Controls](#security-and-access-controls)
 - [Repository Structure](#repository-structure)
 - [Local Development Setup](#local-development-setup)
 - [Configuration](#configuration)
@@ -33,29 +32,20 @@
 - [API Documentation](#api-documentation)
 - [Testing and Quality Assurance](#testing-and-quality-assurance)
 - [CI and Development Workflows](#ci-and-development-workflows)
-- [Security](#security)
 - [Deployment and Operations](#deployment-and-operations)
-- [Project Status](#project-status)
-- [Future Development](#future-development)
+- [Operational Status and Known Limitations](#operational-status-and-known-limitations)
+- [Documentation Principles](#documentation-principles)
 - [Contributing](#contributing)
 - [License](#license)
+- [Project Information](#project-information)
 
 ---
 
 ## Overview
 
-The **TBBD HR Portal** is the centralized human resources and workforce
-management platform developed for **Talent Bridge BD (TBBD)**.
+The **TBBD HR Portal** is the centralized human resources and workforce management platform developed for **Talent Bridge BD (TBBD)**.
 
-The platform is designed to connect Bangladeshi talent with global employment
-opportunities while supporting employers and internal HR teams through a unified
-digital environment.
-
-It brings together candidate-facing services, employer-facing recruitment
-workflows, and internal HR operations within a single application.
-
-The platform follows a modern web application architecture using React, FastAPI,
-Microsoft Azure services, and Microsoft identity technologies.
+The platform brings together candidate-facing services, employer-facing recruitment workflows, and internal HR operations within one application. It uses React, FastAPI, Microsoft Azure services, and Microsoft identity technologies.
 
 ### Main Objectives
 
@@ -66,24 +56,13 @@ Microsoft Azure services, and Microsoft identity technologies.
 - Support internal HR operations and administrative management.
 - Apply role-based access controls across application areas.
 - Provide secure authentication and API access.
-- Integrate with selected Microsoft Azure services.
-
-The application is actively under development, with ongoing improvements to
-functionality, authorization, integrations, and operational reliability.
-
----
+- Integrate with approved Microsoft Azure and enterprise services.
 
 ## About Talent Bridge BD
 
-**Talent Bridge BD (TBBD)** is a recruitment and workforce solutions initiative
-of **Loyal Trade Management Ltd**.
+**Talent Bridge BD (TBBD)** is a recruitment and workforce solutions initiative of **Loyal Trade Management Ltd**.
 
-The initiative focuses on connecting skilled Bangladeshi professionals and
-workers with employment opportunities in international markets.
-
-The TBBD HR Portal provides the digital foundation for supporting this mission
-through recruitment services, employer engagement, candidate management, and
-internal HR operations.
+The initiative focuses on connecting skilled Bangladeshi professionals and workers with employment opportunities in international markets. The TBBD HR Portal provides the digital foundation for recruitment services, employer engagement, candidate management, and internal HR operations.
 
 ### Platform Relationship
 
@@ -92,536 +71,520 @@ internal HR operations.
 - **TBBD HR Portal:** Centralized digital platform supporting the initiative.
 - **TBBD Workplace Hub:** Unified access point for the platform's user journeys.
 
----
+## Workplace Hub
 
-## Platform Architecture
+The public Workplace Hub provides four approved access options:
 
-The TBBD HR Portal follows a centralized application model.
+1. **Candidate Sign In**
+2. **New Candidate Registration**
+3. **Employer Access Request & Sign In**
+4. **Staff & Administrator Sign In**
 
-Instead of maintaining separate applications for each user group, the platform
-provides different access areas within one application.
+These four access options support three primary application areas:
 
-```text
-                    Talent Bridge BD
-                           |
-                           |
-                   TBBD Workplace Hub
-                           |
-                           |
-                    TBBD HR Portal
-                           |
-          +----------------+----------------+
-          |                |                |
-          |                |                |
-      Candidate         Employer       Staff / Admin
-        Portal           Portal            Portal
-          |                |                |
-          |                |                |
-      Candidate         Employer        HR Operations
-       Services         Services       Administration
-          |                |                |
-          +----------------+----------------+
-                           |
-                           |
-                    FastAPI Backend
-                           |
-          +----------------+----------------+
-          |                |                |
-       Database       Azure Services     Identity
-          |                |                |
-       Azure SQL      AI / Storage       Workforce
-                                         Entra ID
-                                             |
-                                      External Identity
-                                       /           \
-                                  Candidate       Employer
-```
+- Candidate
+- Employer
+- Staff & Administrator
 
-The architecture separates the frontend, backend APIs, data access, identity
-management, and supporting cloud services.
+The approved four-card design, wording, and access structure must be preserved. The Staff & Administrator area provides HR and administrative operational functionality; it is not a separate public Employee Portal.
 
-### Identity Architecture Overview
+## Platform Capabilities
 
-The platform uses two separate Microsoft Entra identity tenants to maintain
-distinct security boundaries.
-
-#### Workforce identity tenant
-
-- Provides authentication for internal staff, HR Managers, and Administrators.
-- Uses the workforce Microsoft Entra ID application registration.
-- Supports workforce application roles and group-based authorization.
-
-#### External identity tenant
-
-- Provides Candidate and Employer authentication.
-- Uses separate Candidate and Employer application registrations.
-- Maintains distinct external identity application and group boundaries.
-
-Authentication and application authorization are separate responsibilities.
-Successful authentication does not automatically grant access to every
-application feature or organization.
-
-Detailed identity architecture, application registrations, group mappings, and
-authorization rules are documented in
-`documentation/architecture/Identity-Architecture.md`.
-
----
-
-## Core Portals and User Access
-
-The platform provides three primary user access areas.
-
-### 1. Candidate Portal
-
-The Candidate Portal supports individuals seeking employment opportunities
-through Talent Bridge BD.
-
-Key functionality includes:
-
-- Candidate registration and sign-in.
-- Candidate profile management.
-- Personal and professional information.
-- Skills, qualifications, and experience management.
-- Passport and relevant document information.
-- Recruitment-related application activities.
-- Candidate profile completion and review.
-- Access to relevant recruitment services.
-
-Candidate access and recruitment-related permissions are subject to the
-platform's configured identity and authorization rules.
-
-### 2. Employer Portal
-
-The Employer Portal is designed for organizations seeking recruitment and
-workforce solutions through Talent Bridge BD.
-
-Key functionality includes:
-
-- Employer access requests.
-- Organization and representative information.
-- Employer account access following approval.
-- Recruitment and workforce requirement submission.
-- Talent request management.
-- Employer-related information and workflows.
-- Access to relevant recruitment services.
-
-Employer access is based on an approval and invitation process rather than
-unrestricted public registration.
-
-External Employer authentication is separate from internal workforce
-authentication. Employer access additionally requires the configured Employer
-Manager group membership and an active external identity mapping to an
-application account.
-
-Employer functionality is under active development and requires continued
-workflow and dashboard validation.
-
-### 3. Staff and Administrator Portal
-
-The Staff and Administrator Portal supports internal operations and
-administrative responsibilities.
-
-It provides the internal working environment for authorized personnel.
-
-Key areas include:
-
-- HR operations.
-- Candidate administration.
-- Employer administration.
-- Recruitment management.
-- User and role management.
-- Organization-related administration.
-- Operational dashboards.
-- Administrative functions.
-- Internal platform management.
-
-Access to these functions is controlled by authentication and backend
-authorization.
-
-**Note:** HR Operations is part of the Staff and Administrator Portal. The
-platform does not maintain a separate Employee Portal.
-
----
-
-## Key Capabilities
-
-### Candidate Management
-
-- Candidate registration and authentication.
-- Candidate profile information.
-- Profile completion tracking.
-- Professional qualifications and experience.
-- Candidate document information.
-- Recruitment-related candidate management.
-
-### Employer Management
-
-- Employer access request submission.
-- Employer organization information.
-- Administrative review of access requests.
-- Employer invitation and account access.
-- Recruitment requirement management.
-- Employer identity and application-account linking.
-
-### Recruitment Management
-
-The platform is designed to support recruitment activities and related workforce
-workflows.
-
-The intended recruitment lifecycle includes:
-
-1. Employer workforce requirement submission.
-2. Administrative review of employer requirements.
-3. Recruitment request processing.
-4. Candidate sourcing and management.
-5. Candidate screening and selection.
-6. Interview and assessment coordination.
-7. Medical and documentation processes.
-8. Visa and deployment-related activities.
-9. Onboarding and deployment tracking.
-
-The availability of individual workflow stages depends on the current
-implementation and configuration.
-
-### Internal HR Operations
-
-- Internal HR administration.
-- Candidate and employer oversight.
-- Recruitment operations.
-- User and access administration.
-- Operational reporting and dashboards.
-
-### Secure Application Access
-
-- Microsoft Entra ID authentication for internal workforce users.
-- Separate external identity authentication for Candidates and Employers.
-- Backend role-based authorization.
-- Verified group-based application permissions.
-- Approved Employer identity-to-application account linking.
-- Organization-scoped authorization for eligible users.
-- Protected application routes and APIs.
-- Secure access to application resources.
-
----
+- Candidate Registration and Sign In
+- Employer Access and Workforce Management
+- Recruitment and Talent Acquisition
+- Human Resources Operations
+- Administrative Management
+- Enterprise Knowledge Access
+- Enterprise AI Integration
+- AI-Assisted Workplace Services
+- Workforce Intelligence
+- Secure Identity and Access Management
 
 ## Technology Stack
 
-The project uses the following technologies and development tools.
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, Vite |
+| Backend | Python 3.11, FastAPI |
+| Workforce Identity | Microsoft Entra ID |
+| External Identity | Microsoft Entra External ID |
+| Application Hosting | Azure App Service |
+| Database | Azure SQL Database |
+| Networking | Azure Front Door Premium, Private Link, Private DNS |
+| Monitoring | Azure Monitor, Application Insights, Log Analytics |
+| DevOps | GitHub, Azure DevOps |
+| Containerization | Docker |
 
-### Frontend
+Useful documentation: [React](https://react.dev/), [Vite](https://vite.dev/), [Python](https://docs.python.org/3/), [FastAPI](https://fastapi.tiangolo.com/), [Microsoft Azure](https://learn.microsoft.com/azure/), [Microsoft Entra](https://learn.microsoft.com/entra/), and [Docker](https://docs.docker.com/).
 
-| Technology | Purpose |
-| --- | --- |
-| React 19 | User interface development |
-| Vite | Frontend development and build tooling |
-| JavaScript | Application logic |
-| CSS | Styling and responsive layouts |
-| MSAL Browser | Browser-based Microsoft authentication, when configured |
+## Solution Architecture
 
-### Backend
+The Portal's core application architecture is separated from the wider TBBD enterprise AI ecosystem.
 
-| Technology | Purpose |
-| --- | --- |
-| Python 3.11 | Backend programming language |
-| FastAPI | REST API framework |
-| Uvicorn | ASGI application server |
-| Pydantic | Data validation and settings |
-| pyodbc | SQL Server database connectivity |
-| ReportLab | PDF document generation |
+```text
+USERS
+  |
+  v
+AZURE FRONT DOOR PREMIUM
+  |
+  v
+TBBD HR PORTAL
+  |
+  +-- React / Vite Frontend
+  |
+  +-- Python / FastAPI Backend
+  |
+  +-- Microsoft Entra ID
+  |
+  +-- Microsoft Entra External ID
+  |
+  +-- Azure SQL Database
+  |
+  +-- Authorized Enterprise Integrations
+          |
+          v
+      ENTERPRISE AI ECOSYSTEM
+          |
+          +-- COPILOT STUDIO
+          |     |
+          |     +-- TBBD Workplace Assistant
+          |           |
+          |           +-- TBBD HR Copilot
+          |           +-- TalentBot-AI
+          |           +-- TBBD Knowledge Hub
+          |           +-- Work IQ
+          |           +-- Invoke TBBD TalentAI Agent
+          |
+          +-- AZURE AI FOUNDRY
+                |
+                +-- TBBD-TalentAI
+                      |
+                      +-- Azure AI Search
+                      |
+                      +-- MCP Integration
+                            |
+                            +-- TBBD-HR-Copilot
+                                App Service
+```
 
-### Microsoft Azure and Cloud SDKs
+This diagram represents the intended logical architecture. Individual connections, permissions, and runtime dependencies must be verified independently.
 
-| Technology | Purpose |
-| --- | --- |
-| Microsoft Azure App Service | Application hosting |
-| Microsoft Entra ID | Workforce identity and access management |
-| Microsoft Entra External ID | Candidate and Employer identity authentication |
-| Azure SQL | Relational database services |
-| Azure Identity SDK | Azure authentication and credentials |
-| Azure Storage SDK | Azure Storage access |
-| Azure AI Search | Search capabilities |
-| Azure OpenAI | AI capabilities |
-| Azure Communication Services Email SDK | Email communication capabilities |
-| Azure Front Door Premium | Application entry point and edge delivery |
+### Core Application Components
 
-The availability and use of individual cloud integrations depend on their
-configuration and implementation within the application.
+| Component | Responsibility |
+|---|---|
+| Frontend | React and Vite user interface |
+| Backend | Python FastAPI APIs, business logic, and authorization |
+| Identity | Microsoft Entra ID and External ID |
+| Database | Azure SQL Database |
+| Application Hosting | Azure App Service |
+| Public Delivery | Azure Front Door Premium |
+| Monitoring | Azure Monitor, Application Insights, and Log Analytics |
+| CI/CD | GitHub and Azure DevOps |
 
-### Development and Infrastructure
-
-| Technology | Purpose |
-| --- | --- |
-| Docker | Containerization |
-| Node.js 20 | Frontend runtime and tooling |
-| npm | JavaScript package management |
-| Git | Version control |
-| GitHub | Source code management |
-| Azure DevOps | Build and pipeline management |
-| GitHub Actions | Repository automation and validation |
-
----
-
-## Microsoft Azure Infrastructure
-
-The application uses Microsoft Azure as its cloud hosting and infrastructure
-platform.
-
-The configured environment includes the following services and components.
-
-| Azure Service / Component | Purpose |
-| --- | --- |
-| Azure App Service | Hosts the TBBD HR Portal application |
-| Azure SQL | Application database |
-| Microsoft Entra ID workforce tenant | Internal workforce authentication |
-| Microsoft Entra External ID tenant | Candidate and Employer authentication |
-| Azure Front Door Premium | External application entry point |
-| Azure Virtual Network | Network isolation and integration |
-| Private Endpoints | Private connectivity to supported Azure resources |
-| Private DNS | Private resource name resolution |
-| Azure AI Search | Search service |
-| Azure OpenAI | AI service |
-| Azure Storage | Application storage capabilities |
-| Azure Communication Services | Email communication capabilities |
-
-The availability and use of individual Azure services depend on their deployment
-configuration and application integration.
-
-### Hosting
-
-The main application is hosted through Azure App Service.
-
-The platform uses a unified application deployment model rather than separate
-App Services for each portal.
-
-### Network Architecture
-
-The Azure environment includes network components designed to support secure
-connectivity between the application and supporting services.
-
-These include:
-
-- Azure Virtual Network.
-- App Service VNet integration.
-- Private Endpoints.
-- Private DNS.
-- Supporting network infrastructure.
-
-### Application Entry Point
-
-Azure Front Door Premium is configured as part of the platform's external
-application delivery architecture.
-
-Its configuration, routing, origin connectivity, and security policies should be
-monitored as part of ongoing operational validation.
-
----
-
-## Authentication and Authorization
-
-Security is an important part of the TBBD HR Portal architecture.
-
-The platform uses two separate Microsoft Entra identity tenants and backend
-authorization controls to manage access.
-
-### Authentication
-
-The application supports different authentication paths according to user type.
-
-| User Type | Authentication |
-| --- | --- |
-| Candidates | Candidate application external identity authentication |
-| Employers | Employer application external identity authentication |
-| Staff | Workforce Microsoft Entra ID authentication |
-| Administrators | Workforce Entra ID & application-level admin authorization |
-
-The workforce and external identity tenants are separate security boundaries.
-
-Candidate and Employer authentication use separate application registrations
-within the external identity tenant.
-
-### Authorization
-
-The backend applies role-based access control (RBAC) to protect application
-functionality and resources.
-
-Authorization is enforced through backend permissions rather than relying
-exclusively on frontend navigation or visibility.
-
-The application is designed to ensure that:
-
-- Users can access only authorized application areas.
-- Administrative functionality is restricted to authorized application roles.
-- Employer access is separated from internal administrative access.
-- Candidate access is restricted to permitted candidate functionality.
-- API endpoints apply appropriate authorization checks.
-- Organization-level access is restricted to eligible active memberships.
-
-### Application Roles and Group Authorization
-
-The application uses configured roles and verified group mappings.
-
-The principal application roles include:
-
-- Administrator.
-- HR Manager.
-- Employer Manager.
-- Candidate.
-
-Workforce and external identity groups are mapped to their corresponding
-application roles through the backend authorization service.
-
-Membership in a directory group does not automatically grant an application role
-unless an explicit application mapping exists.
-
-The Employer Manager role requires membership in the configured
-`TBBD-Employer-Managers` group. Membership in the separate `TBBD-Employers`
-group does not substitute for this requirement.
-
-### Employer Identity and Account Linking
-
-Employer authentication and application-account linking are separate processes.
-
-An authenticated Employer identity must satisfy the configured tenant and
-application audience checks and the Employer Manager group requirement.
-
-The external identity must also have an active mapping to a canonical
-application user account in the application's Azure SQL identity-mapping
-repository.
-
-The application uses this mapping to resolve the Employer's canonical
-application identity. Active application memberships determine eligible
-organization-level access.
-
-Email-address matching alone does not establish an authorized Employer account
-relationship.
-
-### Identity and Access Management
-
-The identity architecture uses:
-
-- A workforce Microsoft Entra tenant for internal users.
-- A separate external identity tenant for Candidates and Employers.
-- Separate application registrations for workforce, Candidate, and Employer
-  authentication.
-- Verified group-to-role mappings.
-- Active application memberships for organization-scoped authorization.
-- Explicit external identity mappings for Employer account linking.
-
-The application's `Administrator` role is distinct from the Microsoft Entra
-directory role `Global Administrator`. A directory role does not automatically
-grant application-wide administrative permissions.
-
-Administrative and automation identities are also separated from application
-runtime identities:
-
-- `TBBD-Admin` is used for governance, repository administration, enterprise
-  security, policy, access management, and platform configuration.
-- `TBBD-Bot` is used for approved automation, CI/CD, repository maintenance, and
-  operational workflows.
-
-Detailed tenant information, application identifiers, group mappings, and
-authentication implementation details are maintained in:
-
-`documentation/architecture/Identity-Architecture.md`
-
----
-
-## Application Architecture
+## Core Application Architecture
 
 The application uses a frontend and backend architecture.
 
-### Frontend Architecture
+### Frontend
 
-The frontend is developed with React and Vite.
+The frontend is developed with React and Vite. Its responsibilities include:
 
-Its responsibilities include:
-
-- User interface rendering.
-- Portal navigation.
-- User interactions.
-- Form handling.
+- User interface rendering and navigation.
+- User interactions and form handling.
 - Authentication integration.
 - API communication.
 - Role-aware application experiences.
 
-### Backend Architecture
+### Backend
 
-The backend is developed with Python and FastAPI.
+The backend is developed with Python and FastAPI. Its responsibilities include:
 
-Its responsibilities include:
-
-- REST API endpoints.
-- Business logic.
+- REST API endpoints and business logic.
 - Authentication and authorization enforcement.
-- Database operations.
-- Data validation.
+- Database operations and data validation.
 - Recruitment and HR workflows.
 - Integration with supporting Azure services.
 
-### Database Architecture
+### Database
 
-Azure SQL is used for relational application data.
+Azure SQL is used for relational application data. The backend accesses SQL Server-compatible database services through the application's established data-access patterns.
 
-The backend accesses SQL Server-compatible database services through `pyodbc`.
+### Application Hosting
 
-Database operations should be managed through the application's established data
-access and repository patterns.
+Previously observed production hosting configuration:
 
-### API Integration
+| Property | Value |
+|---|---|
+| App Service | `TBBD-HR-Portal` |
+| Resource Group | `TBBD-HR-Portal-RG` |
+| Primary Hostname | `portal.talentbridgebd.com` |
+| Azure Hostname | `tbbd-hr-portal.azurewebsites.net` |
+| Startup Command | `./start.sh` |
+| Application Port | `8000` |
 
-The frontend communicates with backend services through HTTP APIs.
+Historical deployment image:
 
-The backend is responsible for validating requests, enforcing permissions,
-processing business logic, and returning appropriate responses.
+```text
+tbbd-hr-portal:four-card-access-alignment-20261116-amd64
+```
 
----
+This historical reference does not establish the currently active production image, deployment revision, or runtime status. Current deployment status must be verified independently.
+
+## Azure Infrastructure
+
+The Portal utilizes or has previously identified the following Azure services:
+
+- Azure App Service
+- Azure SQL Database
+- Azure Managed Identity
+- Azure Front Door Premium
+- Azure Networking and Private Connectivity
+- Private Endpoints and Private DNS, where configured
+- Azure Monitor
+- Application Insights
+- Log Analytics
+- Azure AI Search and Azure AI Services for supporting enterprise AI capabilities
+
+### Database Configuration
+
+Previously observed database configuration:
+
+| Property | Value |
+|---|---|
+| SQL Server | `tbbd-sql-sea` |
+| Database | `tbbd-hr-db` |
+| Managed Identity | `TBBD-HR-Portal` |
+| Previously Observed Roles | `db_datareader`, `db_datawriter` |
+
+A previous inspection found the database in a paused state. Current availability, connectivity, query execution, and application transaction functionality require separate verification.
+
+Azure resource existence does not independently establish successful application integration or functionality.
+
+## Authentication and Authorization
+
+The platform uses separate identity systems:
+
+- **Workforce users:** Microsoft Entra ID.
+- **Candidates:** Microsoft Entra External ID.
+- **Employers:** The Employer Access Request & Sign In workflow.
+
+Authentication establishes user identity. Authorization independently determines which resources, organizations, records, and operations the authenticated user may access.
+
+### Application Roles
+
+Identified application roles include:
+
+- Administrator
+- HR Manager
+- Employer Manager
+- Candidate
+
+Workforce and external identity groups are mapped to application roles through backend authorization logic.
+
+### Employer Access and Organization Authorization
+
+Employer authentication and application-account linking are separate processes.
+
+Employer access must honor the configured identity provider, required group membership, active identity mappings, organization membership, and approved permissions.
+
+The Employer Manager role requires membership in the configured `TBBD-Employer-Managers` group. Membership in the separate `TBBD-Employers` group does not substitute for this requirement.
+
+An external identity must have an active mapping to a canonical application user account. Active application memberships determine eligible organization-level access. Email-address matching alone does not establish an authorized Employer account relationship.
+
+### Authorization Principles
+
+- Backend authorization is authoritative.
+- Frontend visibility or successful authentication must never independently grant access to protected backend resources.
+- Users may access only authorized application areas and records.
+- Employer access must be restricted to eligible organizations and active memberships.
+- Candidate access remains governed by candidate-specific authorization.
+- The application's `Administrator` role is distinct from the Microsoft Entra directory role `Global Administrator`.
+
+### Administrative and Automation Identities
+
+Administrative and automation identities are separate from application runtime identities:
+
+- `TBBD-Admin` is used for governance, repository administration, enterprise security, policy, access management, and platform configuration.
+- `TBBD-Bot` is used for approved automation, CI/CD, repository maintenance, and operational workflows.
+
+Detailed tenant information, application identifiers, group mappings, and authentication implementation details should be maintained in the relevant architecture documentation and must not expose credentials or secrets.
+
+## Enterprise AI Environment
+
+TBBD maintains a broader enterprise AI ecosystem supporting workplace assistance, HR knowledge retrieval, recruitment intelligence, enterprise search, automation, MCP-based integrations, and workforce intelligence.
+
+These services are supporting capabilities and are not automatically dependencies of the Portal's core runtime.
+
+### TBBD Workplace Assistant
+
+TBBD Workplace Assistant is the primary enterprise conversational assistant configured in Microsoft Copilot Studio.
+
+Previously observed configuration:
+
+| Property | Configuration |
+|---|---|
+| Agent | TBBD Workplace Assistant |
+| Status | Published |
+| Model | Claude Sonnet 4.6 |
+| Channels | Microsoft Teams and Microsoft 365 |
+
+Its purpose is to provide a unified workplace assistance interface and coordinate access to specialized TBBD enterprise agents and approved capabilities.
+
+**Configured connected agents:**
+
+- TBBD HR Copilot
+- TalentBot-AI
+- TBBD Knowledge Hub
+
+**Additional configured tools:**
+
+- Work IQ
+- Invoke TBBD TalentAI Agent
+
+TBBD-TalentAI is listed separately as an invoked tool, not among the three connected agents. Actual invocation paths, permissions, and successful execution must be verified independently.
+
+### TBBD HR Copilot
+
+TBBD HR Copilot is a specialist HR assistance agent.
+
+Its intended responsibilities include:
+
+- Leave Policies
+- Attendance Guidance
+- Employee Onboarding
+- Employee Lifecycle Support
+- Benefits and Compensation Information
+- Workplace Policies
+- HR Procedures
+- Employee Support
+
+**Important distinction:** TBBD HR Copilot is not the same component as the Azure App Service named `TBBD-HR-Copilot`. The similarly named agent and infrastructure service must not be assumed to be directly integrated without separate verification.
+
+### TalentBot-AI
+
+TalentBot-AI focuses on recruitment and talent acquisition.
+
+Its intended responsibilities include:
+
+- Recruitment Operations
+- Candidate Sourcing and Management
+- Employer Requirements
+- Hiring Workflows
+- Workforce Planning
+- Recruitment Support
+
+Candidate and employer information remains subject to authorization, privacy, and organizational access controls.
+
+### TBBD Knowledge Hub
+
+TBBD Knowledge Hub specializes in enterprise knowledge and organizational information.
+
+Its intended responsibilities include:
+
+- HR Policies
+- Standard Operating Procedures
+- Governance Documents
+- Enterprise Documentation
+- Knowledge Articles
+- Organizational Guidance
+- Approved Reference Materials
+
+Current and approved enterprise documentation should take priority over outdated, duplicated, or unverified information.
+
+### TBBD-TalentAI
+
+TBBD-TalentAI is the Azure AI Foundry-oriented enterprise AI agent and integration capability.
+
+Its intended responsibilities include:
+
+- Azure AI Foundry Agents
+- Enterprise AI Search
+- Knowledge Retrieval
+- MCP Integrations
+- AI-Powered Automation
+- Enterprise Intelligence
+- Approved AI Workflows
+
+TalentBot-AI and TBBD-TalentAI have different responsibilities and should not be treated as interchangeable systems. TalentBot-AI focuses on recruitment operations, whereas TBBD-TalentAI focuses on Foundry-based intelligence, AI integration, and MCP-connected capabilities.
+
+### Azure AI Search
+
+Previously observed search service: `tbbd-ai-search-engine`.
+
+| Property | Observed Configuration |
+|---|---|
+| Region | Southeast Asia |
+| Tier | Basic |
+| Replicas | 1 |
+| Partitions | 1 |
+| Observed Index Count | 13 |
+
+Primary HR policy index: `ks-tbbd-hr-policies-v2-index`.
+
+| Property | Configuration |
+|---|---|
+| Embedding Model | `text-embedding-3-small` |
+| Vector Dimensions | 1536 |
+| Vector Algorithm | HNSW |
+| Distance Metric | Cosine |
+| Semantic Configuration | `ks-tbbd-hr-policies-v2-semantic-configuration` |
+
+Previously observed indexers:
+
+- `ks-azureblob-indexer`
+- `ks-tbbd-hr-policies-v2-indexer`
+
+Hybrid text and vector retrieval returned relevant HR policy documents during validation. Successful retrieval tests do not independently prove complete integration with every conversational AI agent.
+
+### Azure AI Foundry and OpenAI
+
+Previously identified Foundry resources:
+
+| Property | Resource |
+|---|---|
+| Foundry Project | `TBBD-TalentAI-Automation` |
+| Agent | `TBBD-TalentAI` |
+| Agent Version | `v60` |
+| Knowledge Resource | `tbbd-hr-knowledgebase-v2` |
+
+Previously identified Azure AI Services account: `TBBD-OpenAI-SEA-PRD`.
+
+**Resource group:** `TBBD-AI-Services-RG`
+
+Previously identified model deployments:
+
+- `gpt-4.1-mini`
+- `text-embedding-3-small`
+
+A previous chat-completion test using `gpt-4.1-mini` returned HTTP 200. This establishes successful execution of that specific inspected model test; it does not establish that every model deployment, knowledge resource, or agent is currently connected or operational.
+
+Copilot Studio's TBBD Workplace Assistant and the Azure AI Foundry TBBD-TalentAI agent are separate components with different configuration and invocation mechanisms.
+
+### MCP Service
+
+A dedicated Model Context Protocol (MCP) service is hosted through Azure App Service.
+
+Previously observed configuration:
+
+| Property | Configuration |
+|---|---|
+| App Service | `TBBD-HR-Copilot` |
+| Resource Group | `TBBD-HR-Apps-SEA-RG` |
+| Framework | FastAPI |
+| Runtime | Python 3.11.18 |
+| MCP Endpoint | `/mcp` |
+| Advertised Tool | `Semantic_Hybrid_Search` |
+
+The intended integration is with the Azure AI Foundry-based TBBD-TalentAI agent. The actual invoking agent and integration paths must be verified separately.
+
+The MCP service should not automatically be considered a dependency of TBBD HR Copilot or TBBD Workplace Assistant merely because these agents belong to the same enterprise AI ecosystem.
+
+#### Azure Front Door and Private Link
+
+Previously observed configuration:
+
+| Property | Configuration |
+|---|---|
+| Route | `TBBD-HR-Copilot-Route` |
+| Route Pattern | `/copilot/*` |
+| Origin Group | `TBBD-HR-Copilot-OriginGroup` |
+| Origin | `TBBD-HR-Copilot-Origin` |
+| Private Link | Enabled |
+| Target Resource | `TBBD-HR-Copilot` |
+| Target Subresource | `sites` |
+| Region | Southeast Asia |
+
+The Private Endpoint Connection was previously observed as `Succeeded`, with no outstanding actions.
+
+#### MCP Connectivity Validation
+
+**Validation date:** 5 December 2026
+
+**Test endpoint:** [TBBD Copilot Front Door endpoint](https://tbbd-frontdoor-gue4h8bdcehrajdm.z03.azurefd.net/copilot/)
+
+Observed response:
+
+```json
+{
+  "status": "MCP server running"
+}
+```
+
+This confirms that the tested HTTPS request reached an endpoint returning the expected health response through the configured Front Door route at the time of inspection.
+
+It does not independently establish:
+
+- MCP protocol initialization.
+- Tool discovery.
+- Tool invocation.
+- Azure AI Search execution through the deployed tool.
+- Foundry agent execution.
+- End-to-end response generation.
+
+These capabilities require separate verification. Endpoint availability must not be presented as proof of complete AI-agent integration.
+
+### Additional AI Infrastructure
+
+Previously identified Container Apps:
+
+- `tbbd-talentai-agent-sea`
+- `tbbd-talentbot-ai-sea`
+
+Container Apps environment: `tbbd-mcp-env-sea`.
+
+Their actual deployment relationships, application responsibilities, service dependencies, and invocation paths must be verified from deployment configuration and application telemetry. Resource names alone are not sufficient evidence of runtime responsibilities.
+
+## Security and Access Controls
+
+The platform's security architecture includes or has previously identified:
+
+- Microsoft Entra Authentication
+- Backend Authorization Enforcement
+- Azure Front Door
+- Private Endpoint Connectivity
+- GitHub CodeQL
+- Dependabot
+- Secret Scanning
+- Automated Testing
+- Azure DevOps CI/CD
+
+The current execution and enforcement status of individual controls should be confirmed through their respective configurations and monitoring evidence.
+
+### Security Principles
+
+- Authentication and authorization must remain separate.
+- Backend authorization is authoritative.
+- Access must follow least-privilege principles.
+- Candidate and employer information must remain protected.
+- Sensitive employee and organizational information must be appropriately restricted.
+- Credentials, passwords, access tokens, API keys, and secrets must never be included in documentation.
 
 ## Repository Structure
 
-The repository contains the frontend, backend, application services, tests,
-configuration, and development automation.
+The repository contains the frontend, backend, application services, tests, documentation, configuration, and development automation.
 
-A representative structure is shown below. Actual directories and filenames
-should follow the current repository.
+The following is a representative structure; use the current repository as the source of truth for exact paths and filenames.
 
 ```text
 TBBD-HR-Portal/
-│
 ├── frontend/
 │   ├── public/
 │   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   ├── hooks/
-│   │   ├── assets/
-│   │   └── styles/
 │   ├── package.json
 │   └── vite.config.js
-│
-├── api/
-│
-├── services/
-│
-├── models/
-│
-├── repositories/
-│
-├── tests/
-│
 ├── documentation/
 │   ├── architecture/
 │   ├── development/
 │   ├── governance/
 │   ├── operations/
 │   └── roadmap/
-│
 ├── .github/
 │   └── workflows/
-│
+├── tests/
 ├── main.py
 ├── requirements.txt
-├── requirements-dev.txt
 ├── Dockerfile
 ├── start.sh
 ├── azure-pipelines.yml
@@ -630,43 +593,33 @@ TBBD-HR-Portal/
 └── README.md
 ```
 
-The exact repository structure may evolve as application modules and services
-are developed.
-
----
-
 ## Local Development Setup
 
-The following instructions describe the general local development environment.
+The following instructions describe the general local development environment. Use the repository's current configuration files and scripts if they differ from these examples.
 
 ### Prerequisites
 
-Install the required development tools:
-
-- Git.
-- Python 3.11.
-- Node.js 20.
-- npm.
-- Docker Desktop (if using container-based development).
-- Access to the required development database and Azure resources.
+- Git
+- Python 3.11
+- Node.js and npm versions compatible with the frontend lockfile and project configuration
+- Docker Desktop, if using container-based development
+- Access to the required development database and Azure resources
 
 ### Clone the Repository
 
 ```bash
 git clone https://github.com/Talent-Bridge-BD/TBBD-HR-Portal.git
-
 cd TBBD-HR-Portal
 ```
 
-### Frontend Dependencies
+### Install Frontend Dependencies
 
 ```bash
 cd frontend
-
 npm install
 ```
 
-### Backend Dependencies
+### Set Up Backend Dependencies
 
 From the repository root:
 
@@ -688,38 +641,30 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 ```
 
-Install the backend dependencies:
+Install backend dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-If a separate development requirements file is maintained, install it according
-to the project's development instructions.
-
----
-
 ## Configuration
 
-The application requires environment-specific configuration for local
-development and deployment.
+The application requires environment-specific configuration for local development and deployment.
 
 Configuration may include:
 
 - Database connection settings.
-- Authentication settings.
 - Workforce Microsoft Entra application configuration.
 - Candidate external identity provider configuration.
 - Employer external identity provider configuration.
-- Azure service endpoints.
+- Azure service endpoints and identity settings.
 - Azure Storage configuration.
 - Azure AI Search configuration.
-- Azure OpenAI configuration.
+- Azure AI Services configuration.
 - Email service configuration.
 - Application environment settings.
 
-Use the project's existing environment configuration template and deployment
-documentation to identify the exact variable names.
+Use the repository's existing environment configuration template and deployment documentation to identify exact variable names.
 
 ### Security Requirements
 
@@ -729,11 +674,7 @@ documentation to identify the exact variable names.
 - Do not expose access tokens in logs.
 - Use secure configuration mechanisms for deployed environments.
 - Keep local environment files out of source control.
-
-For Azure-hosted environments, use the configured application settings and
-appropriate identity-based access wherever supported.
-
----
+- Use managed identity where configured and supported.
 
 ## Running the Application
 
@@ -749,8 +690,7 @@ The backend development server will normally be available at:
 
 `http://127.0.0.1:8000`
 
-Use the application's actual configured startup module and command if they
-differ.
+Use the application's configured startup module and command if they differ.
 
 ### Start the Frontend
 
@@ -758,265 +698,110 @@ Open another terminal:
 
 ```bash
 cd frontend
-
 npm run dev
 ```
 
-Vite will display the local frontend address in the terminal.
+Vite will display the local frontend address in the terminal. Open that address in your browser.
 
-Open that address in your browser.
+### Local Development Notes
 
-### Important Local Development Note
-
-Some authentication and Azure-dependent functionality may require access to
-configured cloud resources and identity providers.
-
-Local Docker or development environments may not provide the same authentication
-and network access as the deployed Azure environment.
-
----
+Some authentication and Azure-dependent functionality may require access to configured cloud resources and identity providers. Local development environments may not provide the same authentication and network access as the deployed Azure environment.
 
 ## API Documentation
 
-FastAPI provides interactive API documentation.
+FastAPI provides interactive API documentation when the backend is running and the documentation endpoints are enabled.
 
-When the backend is running and the documentation endpoints are enabled, access:
+- **Swagger UI:** `http://127.0.0.1:8000/docs`
+- **ReDoc:** `http://127.0.0.1:8000/redoc`
 
-### Swagger UI
-
-`http://127.0.0.1:8000/docs`
-
-### ReDoc
-
-`http://127.0.0.1:8000/redoc`
-
-These interfaces can be used to inspect available API endpoints, request
-schemas, and response models.
-
-API access remains subject to the application's authentication and authorization
-requirements.
-
----
+These interfaces can be used to inspect available API endpoints, request schemas, and response models. API access remains subject to the application's authentication and authorization requirements.
 
 ## Testing and Quality Assurance
 
-Testing and validation are important parts of the TBBD HR Portal development
-process.
+The project uses automated backend tests, frontend build validation, and repository quality checks.
 
-The project uses automated validation and testing to help identify application
-defects and prevent regressions.
+Previously recorded validation:
 
-Areas requiring validation include:
+- Backend test run on 3 December 2026: **297 passed in 7.35 seconds**.
+- Frontend production build: previously completed successfully.
 
-- Backend API functionality.
-- Frontend build validation.
-- Workforce authentication flows.
-- Candidate authentication flows.
-- Employer authentication and identity-linking flows.
-- Role-based authorization.
-- Organization-level access restrictions.
-- Candidate access and profile workflows.
-- Employer access request workflows.
-- Staff and administrator functionality.
-- Database connectivity.
-- Azure service connectivity.
-- Application configuration.
-- Security and dependency checks.
+These are historical validation results, not a guarantee that the current working tree or production deployment has passed the same checks.
 
-### Suggested Local Validation
-
-Frontend production build:
-
-```bash
-cd frontend
-
-npm run build
-```
-
-Backend tests:
-
-```bash
-pytest
-```
-
-The actual test commands and available test suites should follow the
-repository's current configuration.
-
-A successful build or automated test run does not, by itself, establish that
-every live application workflow is operational.
-
----
+Run the validation commands defined by the current repository and CI configuration before submitting changes.
 
 ## CI and Development Workflows
 
-The repository uses GitHub and Azure DevOps to support source code management
-and automated development validation.
+The development and CI/CD environment includes:
 
-### Azure DevOps Pipelines
+- GitHub
+- Azure DevOps
+- `TBBD-Agent-Pool`
+- `TBBD-Mac-Agent-01-ARM-native`
+- Python 3.11
+- Node.js
+- Docker
 
-The repository includes:
+Previously identified pipeline activities include backend automated testing, frontend production building, frontend distribution packaging, and CI/CD validation.
 
-`azure-pipelines.yml`
+Successful tests and builds do not independently establish successful production deployment or current production functionality.
 
-Azure DevOps Pipelines are used for automated build and validation activities.
-
-The configured pipeline environment includes the TBBD self-hosted agent
-infrastructure.
-
-Pipeline execution and successful validation should be monitored through the
-Azure DevOps project.
-
-### GitHub Actions
-
-GitHub Actions supports repository automation and validation workflows.
-
-Configured workflow areas include:
-
-- Documentation and Markdown validation.
-- CodeQL security analysis.
-- Infrastructure-related validation.
-
-The exact checks performed depend on the enabled workflow definitions in:
-
-`.github/workflows/`
-
-### Development Workflow
-
-The general development process is:
-
-1. Review the current repository and project status.
-2. Create or select the appropriate working branch.
-3. Implement changes.
-4. Run relevant local tests and build checks.
-5. Review code changes.
-6. Submit changes through the appropriate pull request process.
-7. Review automated pipeline results.
-8. Merge only after the required reviews and checks are complete.
-
-CI validation should not be confused with automatic production deployment.
-
----
-
-## Security
-
-The project is designed with security controls appropriate for a cloud-hosted HR
-and recruitment application.
-
-Security considerations include:
-
-- Microsoft identity authentication.
-- Separate workforce and external identity boundaries.
-- Backend role-based authorization.
-- Verified group-based application permissions.
-- Explicit Employer identity linking.
-- Organization-scoped access controls.
-- Protected API endpoints.
-- Secure database connectivity.
-- Private networking for supported Azure resources.
-- Secret and credential protection.
-- Dependency and code security checks.
-- Controlled Employer access.
-- Administrative access restrictions.
-
-### Security Best Practices
-
-Contributors should:
-
-- Never commit passwords, tokens, certificates, or client secrets.
-- Never bypass authorization checks to make a workflow appear functional.
-- Validate permissions on the backend.
-- Avoid exposing sensitive candidate or Employer information.
-- Use parameterized database queries.
-- Review changes affecting authentication and authorization carefully.
-- Preserve tenant separation and application identity boundaries.
-- Follow the repository's security guidance.
-
-For security-related concerns, refer to:
-
-`SECURITY.md`
-
----
+Trivy must not be described as active unless its workflow has been enabled and verified.
 
 ## Deployment and Operations
 
-The TBBD HR Portal is designed to operate within Microsoft Azure.
+The production application has previously been identified with the following hosting resources:
 
-The configured hosting architecture includes Azure App Service and supporting
-Azure infrastructure.
+- Azure App Service: `TBBD-HR-Portal`
+- Resource group: `TBBD-HR-Portal-RG`
+- Primary hostname: `portal.talentbridgebd.com`
+- Azure hostname: `tbbd-hr-portal.azurewebsites.net`
+- Startup command: `./start.sh`
+- Application port: `8000`
 
-Operational responsibilities include:
+The current production image, deployment revision, Front Door configuration and origin health, SQL connectivity, identity configuration, and application-level functionality must be verified independently before being described as current operational status.
 
-- Application availability monitoring.
-- Database connectivity monitoring.
-- Authentication and authorization validation.
-- Frontend and backend error monitoring.
-- Azure resource health checks.
-- Front Door routing and origin validation.
-- Network and private endpoint validation.
-- Application configuration management.
-- Backup and recovery planning.
-- Security and dependency reviews.
+## Operational Status and Known Limitations
 
-Production readiness should be assessed through end-to-end application testing,
-security verification, infrastructure validation, and operational acceptance.
+### Core Application
 
-A successful deployment or pipeline execution alone does not establish
-production readiness.
+- The Portal's core application architecture and approved four-card Workplace Hub are established.
+- Separate identity flows support workforce, candidate, and employer access.
+- Backend authorization remains authoritative.
+- Current production image and deployment revision require independent verification.
+- SQL availability and application connectivity require current verification.
 
----
+### Enterprise AI
 
-## Project Status
+- TBBD Workplace Assistant is configured as the primary Copilot Studio enterprise assistant.
+- TBBD HR Copilot, TalentBot-AI, and TBBD Knowledge Hub are listed as connected specialist agents.
+- TBBD-TalentAI is listed separately as an invoked tool.
+- The Azure AI Foundry agent and Copilot Studio assistant are separate components.
+- Azure AI Search hybrid retrieval was independently tested successfully.
+- The MCP service is intended to support the Foundry-based TBBD-TalentAI integration.
+- Complete MCP-to-Foundry-agent execution has not yet been established by the available evidence.
+- The similarly named HR Copilot agent and MCP-hosting App Service must not be treated as the same component.
 
-### Active Development
+### Infrastructure and Operations
 
-The TBBD HR Portal is under active development and continuous improvement.
+- Front Door connectivity was previously observed successfully during a recovery inspection.
+- Current origin health and Private Link status require fresh verification.
+- Container Apps deployment relationships require inspection.
+- Resource availability and application-level functionality must be assessed separately.
 
-| Area | Current Status |
-| --- | --- |
-| Core application architecture | Established |
-| React frontend | Implemented |
-| FastAPI backend | Implemented |
-| Azure App Service hosting | Configured |
-| Azure SQL connectivity | Configured; operational validation required |
-| Internal Microsoft Entra authentication | Configured |
-| Candidate external identity authentication | Configured |
-| Employer external identity authentication | Configured |
-| Backend role-based authorization | Implemented; regression validation active |
-| Candidate Portal | Implemented; workflow validation ongoing |
-| Employer Portal | Under active development and validation |
-| Employer dashboard | Requires continued validation |
-| Staff and Administrator Portal | Implemented; feature validation ongoing |
-| HR Operations | Part of Staff and Administrator Portal |
-| Azure infrastructure | Configured; operational review ongoing |
-| Azure DevOps Pipelines | Configured |
-| GitHub Actions | Configured |
-| Production acceptance | Not yet established |
+## Documentation Principles
 
-The status of individual components may change as development, testing, and
-deployment activities progress.
+This repository follows these principles:
 
----
-
-## Future Development
-
-Planned development and improvement areas include:
-
-- Completing and validating Employer workflows.
-- Improving Employer dashboard reliability.
-- Completing Candidate workflow regression testing.
-- Strengthening internal HR operational capabilities.
-- Improving recruitment workflow management.
-- Enhancing reporting and dashboard functionality.
-- Expanding document and application management.
-- Improving automated testing coverage.
-- Continuing security and authorization reviews.
-- Improving Azure monitoring and operational resilience.
-- Validating and expanding integrations where required.
-
-Future integrations will be documented as implemented only after their actual
-configuration and application usage have been verified.
-
----
+1. Distinguish deployed resources from operational integrations.
+2. Distinguish historical observations from current status.
+3. Do not claim functionality solely because an Azure resource exists.
+4. Do not confuse endpoint availability with successful end-to-end execution.
+5. Preserve the approved four-card Workplace Hub.
+6. Respect authentication, authorization, and privacy requirements.
+7. Maintain separation between the Portal's core runtime and the wider AI ecosystem.
+8. Document the actual responsibilities of Workplace Assistant and its specialist agents.
+9. Distinguish the MCP-hosting App Service from the Copilot Studio HR Copilot agent.
+10. Never include credentials, passwords, access tokens, secrets, or API keys in documentation.
 
 ## Contributing
 
@@ -1032,27 +817,25 @@ Before submitting changes:
 6. Review changes for security and configuration issues.
 7. Submit a pull request with a clear description of the changes.
 
-Changes affecting authentication, authorization, database access, or
-security-sensitive functionality should receive particular attention during
-review.
-
----
+Changes affecting authentication, authorization, database access, or security-sensitive functionality should receive particular attention during review.
 
 ## License
 
 Refer to the repository's `LICENSE` file for applicable licensing terms.
 
+## Project Information
+
+**Project:** Talent Bridge BD – TBBD HR Portal
+
+**Repository:** [Talent-Bridge-BD/TBBD-HR-Portal](https://github.com/Talent-Bridge-BD/TBBD-HR-Portal)
+
+**Live Portal:** [portal.talentbridgebd.com](https://portal.talentbridgebd.com)
+
+**Last evidence review:** 5 December 2026
+
+**Documentation scope:** Application Architecture, Workplace Hub, Authentication and Authorization, Azure Infrastructure, Enterprise AI Integrations, Azure AI Search, Azure AI Foundry, MCP Services, Security and Access Controls, Development, CI/CD, and Operational Evidence.
+
 ---
 
-## Maintained By
-
-**Talent Bridge BD (TBBD)**  
+**Maintained by Talent Bridge BD (TBBD)**
 A recruitment and workforce solutions initiative of Loyal Trade Management Ltd.
-
-**Platform:** TBBD HR Portal  
-**Architecture:** React, FastAPI, and Microsoft Azure  
-**Project Status:** Active Development
-
----
-
-*Connecting Bangladeshi Talent with Global Employment Opportunities.*
