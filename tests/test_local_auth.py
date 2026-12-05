@@ -184,6 +184,50 @@ def test_easy_auth_normalizes_singular_and_uri_qualified_role_group_claims():
     assert principal["groups"] == ["group-001", "group-002"]
 
 
+@pytest.mark.parametrize(
+    "tenant_claim_type,object_claim_type",
+    [
+        ("tid", "oid"),
+        (
+            "http://schemas.microsoft.com/identity/claims/tenantid",
+            "http://schemas.microsoft.com/identity/claims/objectidentifier",
+        ),
+    ],
+)
+def test_easy_auth_extracts_external_identity_claims(
+    tenant_claim_type,
+    object_claim_type,
+):
+    request = make_easy_auth_request({
+        "claims": [
+            {
+                "typ": tenant_claim_type,
+                "val": "c8573333-aad0-4a28-8e40-c20e17989f61",
+            },
+            {
+                "typ": object_claim_type,
+                "val": "eb8a4b47-312c-44fd-a6e2-e968c20351da",
+            },
+            {
+                "typ": "aud",
+                "val": "d5079e97-35ed-47cb-8f20-3f86875751a4",
+            },
+        ]
+    })
+
+    principal = local_auth._get_easy_auth_principal(request)
+
+    assert principal["tenant_id"] == (
+        "c8573333-aad0-4a28-8e40-c20e17989f61"
+    )
+    assert principal["object_id"] == (
+        "eb8a4b47-312c-44fd-a6e2-e968c20351da"
+    )
+    assert principal["audiences"] == [
+        "d5079e97-35ed-47cb-8f20-3f86875751a4"
+    ]
+
+
 # Authentication-session precedence and fallback protection
 
 

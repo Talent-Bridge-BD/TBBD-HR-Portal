@@ -74,6 +74,8 @@ def _get_claim_values(claims: Any, claim_type: str) -> list[str]:
     aliases = {
         "roles": {"role", "roles"},
         "groups": {"group", "groups"},
+        "tenantid": {"tid", "tenantid"},
+        "objectidentifier": {"oid", "objectidentifier"},
     }
 
     target_types = aliases.get(
@@ -177,18 +179,9 @@ def _get_easy_auth_principal(request: Request) -> Optional[dict]:
     )
 
     # Normalize Entra External ID claims for employer identity validation.
-    def claim_values(claim_type):
-        return [
-            str(claim.get("val")).strip()
-            for claim in claims
-            if isinstance(claim, dict)
-            and str(claim.get("typ", "")).lower() == claim_type
-            and claim.get("val")
-        ]
-
-    tenant_values = claim_values("tid")
-    object_values = claim_values("oid")
-    audience_values = claim_values("aud")
+    tenant_values = _get_claim_values(claims, "tenantid")
+    object_values = _get_claim_values(claims, "objectidentifier")
+    audience_values = _get_claim_values(claims, "aud")
 
     if tenant_values:
         principal["tenant_id"] = (
