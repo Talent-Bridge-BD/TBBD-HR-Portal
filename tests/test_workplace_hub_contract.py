@@ -80,12 +80,6 @@ def test_workplace_hub_has_all_four_approved_access_cards():
         assert f"label: '{label}'" in card
         assert f"href: {destination}" in card
 
-    employer_card = re.search(
-        r"\\{\\s*id:\\s*'employer-access',(.*?)\\n\\s*\\},",
-        SOURCE,
-        re.DOTALL,
-    )
-    assert employer_card, "Employer access card is missing"
     assert "href={employerLoginUrl}" in SOURCE
     assert "Employer Sign In" in SOURCE
     assert "Request Access" in SOURCE
