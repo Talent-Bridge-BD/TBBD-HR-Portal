@@ -1,4 +1,5 @@
-import workplaceHubBanner from '../assets/images/hubbanner.jpeg'
+import workplaceHubBanner from './signin-landing-banner.jpeg'
+import workplaceHubLogo from './signin-landing-logo.png'
 
 export default function WorkplaceHub({
   staffLoginUrl,
@@ -8,6 +9,8 @@ export default function WorkplaceHub({
   onCandidateSignIn,
   onCandidateRegister,
   onStaffSignIn,
+  onEmployerSignIn,
+  authStatus,
 }) {
   const hubCards = [
     {
@@ -24,8 +27,8 @@ export default function WorkplaceHub({
       id: 'registration-access',
       title: 'New Candidate Registration',
       label: 'New Candidates',
-      description: 'Create your profile and begin your recruitment journey.',
-      cta: 'Register Candidate',
+      description: 'Create your recruitment profile and get started.',
+      cta: 'Register as a Candidate',
       href: candidateRegistrationUrl,
       icon: 'register',
       theme: 'green',
@@ -34,7 +37,7 @@ export default function WorkplaceHub({
       id: 'employer-access',
       title: 'Employer Access Request & Sign In',
       label: 'For Employers',
-      description: 'Manage job postings, candidate reviews, and workforce access.',
+      description: 'Request employer access and workforce services.',
       href: '/employer-access-request',
       icon: 'employer',
       theme: 'purple',
@@ -43,7 +46,7 @@ export default function WorkplaceHub({
       id: 'staff-access',
       title: 'Staff & Administrator Sign In',
       label: 'Authorized Personnel',
-      description: 'Sign in with your Microsoft work account.',
+      description: 'Microsoft work account sign in.',
       cta: 'Sign in with Microsoft',
       href: staffLoginUrl,
       icon: 'staff',
@@ -62,7 +65,7 @@ export default function WorkplaceHub({
     <div className="workplace-hub-shell">
       <header className="workplace-hub-header">
         <a className="workplace-hub-brand" href="/" aria-label="Talent Bridge BD home">
-          <img src="/assets/talent-bridge-bd-logo.png" alt="Talent Bridge BD" />
+          <img src={workplaceHubLogo} alt="Talent Bridge BD" />
           <span className="workplace-hub-brand-copy">
             <strong>TALENT BRIDGE BD</strong>
             <small>Connecting Talent • Building Tomorrow</small>
@@ -80,9 +83,12 @@ export default function WorkplaceHub({
           <img className="workplace-hub-hero-image" src={workplaceHubBanner} alt="" />
           <div className="workplace-hub-hero-overlay">
             <h1 id="workplace-hub-title">Welcome to the TBBD Workplace Hub</h1>
-            <h2>Talent, Employers and HR Operations<br />All in One Place</h2>
+            <h2>
+              <span className="workplace-hub-hero-subtitle-primary">Talent, Employers and HR Operations</span>
+              <span className="workplace-hub-hero-subtitle-secondary">All in One Place</span>
+            </h2>
             <span className="workplace-hub-hero-accent" />
-            <p>Secure Access. Seamless Experience.</p>
+            
           </div>
         </section>
 
@@ -108,34 +114,58 @@ export default function WorkplaceHub({
                   }}
                   className={`workplace-hub-card workplace-hub-card--${card.theme}`}
                 >
-                  <span className="workplace-hub-card-icon" aria-hidden="true">
-                    {card.icon === 'candidate' && (
-                      <svg viewBox="0 0 64 64" role="presentation">
-                        <circle cx="32" cy="21" r="11" fill="currentColor" />
-                        <path d="M12 55c0-12 8-19 20-19s20 7 20 19v2H12z" fill="currentColor" />
-                      </svg>
-                    )}
-                    {card.icon === 'register' && (
-                      <svg viewBox="0 0 64 64" role="presentation">
-                        <path d="M32 12v40M12 32h40" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" />
-                      </svg>
-                    )}
-                    {card.icon === 'employer' && (
-                      <svg viewBox="0 0 64 64" role="presentation">
-                        <rect x="9" y="22" width="46" height="31" rx="5" fill="none" stroke="currentColor" strokeWidth="5" />
-                        <path d="M23 22v-7h18v7M9 34c13 8 33 8 46 0M28 34h8" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    )}
-                    {card.icon === 'staff' && (
-                      <svg viewBox="0 0 64 64" role="img" aria-label="Microsoft">
-                        <rect x="4" y="4" width="26" height="26" fill="#F25022" />
-                        <rect x="34" y="4" width="26" height="26" fill="#7FBA00" />
-                        <rect x="4" y="34" width="26" height="26" fill="#00A4EF" />
-                        <rect x="34" y="34" width="26" height="26" fill="#FFB900" />
-                      </svg>
-                    )}
-                  </span>
-
+                    <span className={`workplace-hub-card-icon workplace-hub-icon-${card.icon}`} aria-hidden="true">
+                      <svg viewBox="0 0 64 64" fill="none">
+    {card.icon === 'candidate' && (
+      <>
+        <circle cx="32" cy="21" r="11" fill="currentColor" />
+        <path
+          d="M12 55c0-12 8-19 20-19s20 7 20 19v2H12z"
+          fill="currentColor"
+        />
+      </>
+    )}
+    {card.icon === 'register' && (
+      <path
+        d="M32 12v40M12 32h40"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+    )}
+    {card.icon === 'employer' && (
+      <>
+        <rect
+          x="9"
+          y="22"
+          width="46"
+          height="31"
+          rx="5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="5"
+        />
+        <path
+          d="M23 22v-7h18v7M9 34c13 8 33 8 46 0M28 34h8"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </>
+    )}
+    {card.icon === 'staff' && (
+      <>
+        <rect x="4" y="4" width="26" height="26" fill="#F25022" />
+        <rect x="34" y="4" width="26" height="26" fill="#7FBA00" />
+        <rect x="4" y="34" width="26" height="26" fill="#00A4EF" />
+        <rect x="34" y="34" width="26" height="26" fill="#FFB900" />
+      </>
+    )}
+  </svg>
+                    </span>
                   <span className="workplace-hub-card-divider" />
 
                   {isEmployerCard ? (
@@ -146,7 +176,10 @@ export default function WorkplaceHub({
                         <span className="workplace-hub-card-description">{card.description}</span>
                       </div>
                       <div className="workplace-hub-card-actions">
-                        <a className="workplace-hub-card-cta" href={employerLoginUrl}>
+                        <a
+                          className="workplace-hub-card-cta"
+                          href={employerLoginUrl}
+                        >
                           Employer Sign In <span aria-hidden="true">→</span>
                         </a>
                         <a className="workplace-hub-card-cta" href={card.href}>
@@ -161,7 +194,7 @@ export default function WorkplaceHub({
                         <span className="workplace-hub-label">{card.label}</span>
                         <span className="workplace-hub-card-description">{card.description}</span>
                       </span>
-                      <span className="workplace-hub-action">
+                      <span className="workplace-hub-card-cta">
                         {card.cta} <span aria-hidden="true">→</span>
                       </span>
                     </>
@@ -173,7 +206,7 @@ export default function WorkplaceHub({
         </section>
 
         <p className="workplace-hub-notice" id="about-tbbd">
-          Access is granted based on assigned permissions.
+          {authStatus || 'Access is granted based on assigned permissions.'}
         </p>
       </main>
     </div>
