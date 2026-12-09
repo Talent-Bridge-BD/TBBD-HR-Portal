@@ -41,8 +41,8 @@ def assert_workplace_hub(response):
         for label in EXPECTED_BUNDLE_LABELS:
             assert label in bundle, f"Workplace Hub bundle is missing: {label}"
 
-        assert "talent-bridge-bd-logo-" in bundle, (
-            "Workplace Hub bundle is missing the hashed Talent Bridge logo asset reference."
+        assert "signin-landing-logo-" in bundle, (
+            "Sign-In Landing Page bundle is missing the hashed sign-in logo asset reference."
         )
 
 
