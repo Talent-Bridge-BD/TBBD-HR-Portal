@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
-import WorkplaceHub from './components/WorkplaceHub'
+import WorkplaceHub from '../../applications/signin-landing-page/SignInLandingPage-v1-approved'
 
 import Dashboard from './pages/Dashboard'
 import MyProfile from './pages/MyProfile'
@@ -61,7 +61,6 @@ const STAFF_LOGIN_URL = '/.auth/login/aad?post_login_redirect_uri=%2F%3Fportal%3
 
 const EMPLOYER_LOGIN_URL =
   'https://employer.talentbridgebd.com/.auth/login/TBBDEmployerExternalID'
-
 const CANDIDATE_LOGIN_URL = '/.auth/login/TBBDCandidateExternalID?post_login_redirect_uri=%2F%3FauthMode%3Dcandidate'
 
 const CANDIDATE_REGISTRATION_URL = '/.auth/login/TBBDCandidateExternalID?prompt=create&post_login_redirect_uri=%2F%3FauthMode%3Dcandidate%26registration%3D1'
