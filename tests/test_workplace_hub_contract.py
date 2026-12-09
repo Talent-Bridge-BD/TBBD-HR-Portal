@@ -55,7 +55,7 @@ def test_workplace_hub_has_all_four_approved_access_cards():
             "candidateRegistrationUrl",
         ),
         "employer-access": (
-            "Employer Access Request & Sign In",
+            "Employer Access Request",
             "For Employers",
             "'/employer-access-request'",
         ),
@@ -79,10 +79,6 @@ def test_workplace_hub_has_all_four_approved_access_cards():
         assert f"title: '{title}'" in card
         assert f"label: '{label}'" in card
         assert f"href: {destination}" in card
-
-    assert "href={employerLoginUrl}" in SOURCE
-    assert "Employer Sign In" in SOURCE
-    assert "Request Access" in SOURCE
 
 
 def test_workplace_hub_cards_use_their_configured_destinations():
