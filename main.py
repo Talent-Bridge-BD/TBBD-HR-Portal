@@ -212,10 +212,9 @@ async def get_current_user(request: Request):
         try:
             profile = _user_profile_repository.get_by_email(principal_name)
         except ValueError:
-            raise HTTPException(
-                status_code=409,
-                detail="Multiple user profiles match the signed-in email.",
-            )
+            # Keep the authenticated Entra identity ID.
+            # Never select an arbitrary profile when email matches are ambiguous.
+            profile = None
 
         if profile is not None:
             user_id = profile.user_id

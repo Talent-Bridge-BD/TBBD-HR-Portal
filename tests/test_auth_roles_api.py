@@ -547,3 +547,47 @@ def test_inactive_employer_membership_grants_no_role_or_access():
 
     assert "Employer Manager" not in context.roles
     assert not context.organization_ids
+
+def test_api_me_keeps_principal_id_when_email_matches_multiple_profiles(
+    monkeypatch,
+):
+    principal = {
+        "id": "tenant-one-entra-object-id",
+        "email": "admin@example.test",
+        "name": "Test Administrator",
+        "groups": [],
+        "roles": [],
+        "claims": [],
+    }
+
+    roles = InMemoryApplicationRoleRepository()
+    approvals = InMemoryCandidateApprovalRepository()
+
+    monkeypatch.setattr(candidate_api, "_application_role_repository", roles)
+    monkeypatch.setattr(main, "_application_role_assignment_repository", roles)
+    monkeypatch.setattr(candidate_api, "_approval_repository", approvals)
+
+    def duplicate_email_lookup(email):
+        raise ValueError("Multiple user profiles match this email.")
+
+    monkeypatch.setattr(
+        main._user_profile_repository,
+        "get_by_email",
+        duplicate_email_lookup,
+    )
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: principal,
+    )
+    monkeypatch.setattr(
+        main._organization_repository,
+        "get_active_memberships",
+        lambda user_id: [],
+    )
+
+    response = client.get("/api/me")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["authenticated"] is True
+    assert response.json()["user"]["id"] == principal["id"]
