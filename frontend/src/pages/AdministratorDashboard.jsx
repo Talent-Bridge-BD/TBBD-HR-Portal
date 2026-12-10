@@ -7,6 +7,14 @@ function displayMetric(value) {
   return value === null || value === undefined ? "—" : value;
 }
 
+function displayDeliveryStatus(value) {
+  if (!value || typeof value !== "object") {
+    return "—";
+  }
+
+  return `${value.sent ?? 0} sent · ${value.failed ?? 0} failed · ${value.pending ?? 0} pending`;
+}
+
 export default function AdministratorDashboard({ onNavigate }) {
   const [dashboard, setDashboard] = useState(null);
 
@@ -92,8 +100,8 @@ export default function AdministratorDashboard({ onNavigate }) {
           displayMetric(dashboard?.notifications?.templates),
         ],
         [
-          "Delivery Status",
-          displayMetric(dashboard?.notifications?.deliveryStatus),
+          "Delivery (last 30 days)",
+          displayDeliveryStatus(dashboard?.notifications?.deliveryStatus),
         ],
       ],
       action: "notifications",
@@ -114,11 +122,11 @@ export default function AdministratorDashboard({ onNavigate }) {
       description: "Monitor system events and audit history.",
       metrics: [
         [
-          "Recent Actions",
+          "Recent Actions (last 30 days)",
           displayMetric(dashboard?.system?.recentActions),
         ],
         [
-          "Failed Events",
+          "Failed Events (last 30 days)",
           displayMetric(dashboard?.system?.failedEvents),
         ],
       ],
@@ -134,7 +142,7 @@ export default function AdministratorDashboard({ onNavigate }) {
 
         <p>
           Manage organizations, users, access, notifications, and system
-          configuration.
+          configuration. Delivery and activity counts cover the last 30 days.
         </p>
       </div>
 
