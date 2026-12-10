@@ -460,3 +460,57 @@ def test_external_employer_manager_group_validator():
     assert local_auth.has_external_employer_manager_group(
         invalid_tenant
     ) is False
+
+
+@pytest.mark.parametrize(
+    "tenant_id, expected_valid",
+    [
+        (local_auth.TBBD_TENANT_ID, True),
+        ("c8573333-aad0-4a28-8e40-c20e17989f61", False),
+    ],
+)
+def test_entra_principal_rejects_tokens_from_other_tenants(
+    monkeypatch,
+    tenant_id,
+    expected_valid,
+):
+    class FakeSigningKey:
+        key = "test-signing-key"
+
+    class FakeJWKClient:
+        def __init__(self, url):
+            self.url = url
+
+        def get_signing_key_from_jwt(self, token):
+            return FakeSigningKey()
+
+    claims = {
+        "tid": tenant_id,
+        "oid": "test-workforce-object-id",
+        "aud": local_auth.TBBD_CLIENT_ID,
+        "iss": local_auth.ENTRA_ISSUER,
+        "groups": [],
+        "roles": [],
+    }
+
+    monkeypatch.setattr(
+        local_auth.jwt,
+        "PyJWKClient",
+        FakeJWKClient,
+    )
+    monkeypatch.setattr(
+        local_auth.jwt,
+        "decode",
+        lambda *args, **kwargs: claims,
+    )
+
+    request = make_request({
+        "Authorization": "Bearer test-workforce-token",
+    })
+
+    principal = local_auth._get_entra_principal(request)
+
+    assert (principal is not None) is expected_valid
+
+    if expected_valid:
+        assert principal["id"] == "test-workforce-object-id"

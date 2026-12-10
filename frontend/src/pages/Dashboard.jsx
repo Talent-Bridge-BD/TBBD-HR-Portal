@@ -161,7 +161,7 @@ export default function Dashboard({ auth, onNavigate }) {
   const [calendarError, setCalendarError] = useState('')
 
   useEffect(() => {
-    if (!isAdministrator && !isHRManager) return
+    if (isAdministrator || !isHRManager) return
 
     if (organizationLoading) return
 
