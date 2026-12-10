@@ -89,7 +89,7 @@ export default function WorkplaceHub({
               <span className="workplace-hub-hero-subtitle-secondary">All in One Place</span>
             </h2>
             <span className="workplace-hub-hero-accent" />
-            
+
           </div>
         </section>
 
