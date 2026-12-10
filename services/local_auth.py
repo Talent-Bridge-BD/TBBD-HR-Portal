@@ -271,6 +271,12 @@ def _get_entra_principal(request: Request) -> Optional[dict]:
     ):
         return None
 
+    # Explicitly restrict workforce tokens to Tenant 1.
+    if str(claims.get("tid") or "").strip().lower() != (
+        TBBD_TENANT_ID.lower()
+    ):
+        return None
+
     principal_id = claims.get("oid")
 
     if not isinstance(principal_id, str) or not principal_id.strip():
