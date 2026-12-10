@@ -1,0 +1,852 @@
+/* =========================================================
+   TBBD Sign-In Landing Page
+   Version: v1 Approved Baseline
+   Scope: Standalone Workplace Hub component only
+   ========================================================= */
+
+.workplace-hub-shell {
+  --hub-navy: #082B55;
+  --hub-cyan: #00D5FF;
+  --hub-text: #142B45;
+  --hub-muted: #64748B;
+  --hub-border: #DCE5EF;
+  --hub-blue: #2563EB;
+  --hub-green: #10B981;
+  --hub-purple: #7650B5;
+  --hub-orange: #D97706;
+
+  width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  background: #F3F6FA;
+  color: var(--hub-text);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.workplace-hub-shell *,
+.workplace-hub-shell *::before,
+.workplace-hub-shell *::after {
+  box-sizing: border-box;
+}
+
+/* Header */
+
+.workplace-hub-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  max-width: 1264px;
+  height: 90px;
+  margin: 0 auto;
+  padding: 0 32px;
+  border-bottom: 2px solid var(--hub-cyan);
+  background: var(--hub-navy);
+}
+
+.workplace-hub-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  color: #FFFFFF;
+  text-decoration: none;
+}
+
+.workplace-hub-brand img {
+  display: block;
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.workplace-hub-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.workplace-hub-brand-copy strong {
+  color: #FFFFFF;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+}
+
+.workplace-hub-brand-copy small {
+  color: #D6E8F7;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+.workplace-hub-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 28px;
+}
+
+.workplace-hub-nav a {
+  color: #FFFFFF;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.workplace-hub-nav a:hover {
+  color: var(--hub-cyan);
+}
+
+.workplace-hub-nav a:focus-visible,
+.workplace-hub-brand:focus-visible {
+  outline: 2px solid var(--hub-cyan);
+  outline-offset: 4px;
+}
+
+/* Main container */
+
+.workplace-hub-main {
+  width: 100%;
+  max-width: 1264px;
+  margin: 0 auto;
+  padding: 24px 32px 28px;
+}
+
+.workplace-hub-hero,
+.workplace-hub-access,
+.workplace-hub-notice {
+  width: 100%;
+  max-width: 1200px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* Hero banner */
+
+.workplace-hub-hero {
+  position: relative;
+  height: 240px;
+  overflow: hidden;
+  margin-top: 0;
+  margin-bottom: 22px;
+  border-radius: 20px;
+  isolation: isolate;
+  background: #12365B;
+}
+
+.workplace-hub-hero-image {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center right;
+}
+
+.workplace-hub-hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    rgba(5, 29, 58, 0.88) 0%,
+    rgba(5, 38, 72, 0.70) 48%,
+    rgba(5, 38, 72, 0.12) 100%
+  );
+}
+
+.workplace-hub-hero-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 30px 42px;
+  color: #FFFFFF;
+  text-align: center;
+}
+
+.workplace-hub-hero-overlay h1 {
+  max-width: 760px;
+  margin: 0 0 12px;
+  color: #FFFFFF;
+  font-size: clamp(30px, 3.2vw, 44px);
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.workplace-hub-hero-overlay h2 {
+  margin: 0;
+  color: #FFFFFF;
+  font-size: clamp(16px, 1.7vw, 21px);
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.workplace-hub-hero-accent {
+  display: block;
+  width: 66px;
+  height: 4px;
+  margin-top: 18px;
+  border-radius: 4px;
+  background: var(--hub-cyan);
+}
+
+/* Four-card access grid */
+
+.workplace-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 180px;
+  gap: 16px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.workplace-hub-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px 1px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 18px;
+  row-gap: 10px;
+  width: 100%;
+  height: 180px;
+  min-width: 0;
+  padding: 20px 22px;
+  overflow: hidden;
+  border: 1px solid var(--hub-border);
+  border-radius: 16px;
+  background: #FFFFFF;
+  color: var(--hub-text);
+  box-shadow: 0 3px 12px rgba(15, 42, 72, 0.055);
+  text-decoration: none;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.workplace-hub-card::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  content: "";
+  background: var(--hub-color);
+}
+
+.workplace-hub-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--hub-color);
+  box-shadow: 0 9px 22px rgba(15, 42, 72, 0.11);
+}
+
+.workplace-hub-card:focus-visible {
+  outline: 3px solid var(--hub-cyan);
+  outline-offset: 3px;
+}
+
+.workplace-hub-card--blue {
+  --hub-color: var(--hub-blue);
+  --hub-icon-background: #EAF4FD;
+  --hub-icon-border: #C9E1F5;
+}
+
+.workplace-hub-card--green {
+  --hub-color: var(--hub-green);
+  --hub-icon-background: #EAF7EF;
+  --hub-icon-border: #CBE9D5;
+}
+
+.workplace-hub-card--purple {
+  --hub-color: var(--hub-purple);
+  --hub-icon-background: #F2EDFA;
+  --hub-icon-border: #DED2F0;
+}
+
+.workplace-hub-card--orange {
+  --hub-color: var(--hub-orange);
+  --hub-icon-background: #FFF5E8;
+  --hub-icon-border: #F5DFC0;
+}
+
+.workplace-hub-card-icon {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #FFFFFF;
+}
+
+.workplace-hub-icon-candidate {
+  color: #FFFFFF;
+  background: #2563EB;
+  border-radius: 50%;
+}
+
+.workplace-hub-icon-register {
+  color: #FFFFFF;
+  background: #10B981;
+  border-radius: 50%;
+}
+
+.workplace-hub-icon-employer {
+  color: #FFFFFF;
+  background: #7C3AED;
+  border-radius: 50%;
+}
+
+.workplace-hub-icon-staff {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.workplace-hub-card-icon svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+}
+
+.workplace-hub-card-divider {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: block;
+  align-self: stretch;
+  width: 1px;
+  min-height: 90px;
+  background: var(--hub-border);
+}
+
+.workplace-hub-card-content {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.workplace-hub-card-title {
+  display: block;
+  margin: 0 0 6px;
+  color: #123456;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.workplace-hub-label {
+  display: block;
+  margin: 0 0 7px;
+  color: var(--hub-color);
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+
+.workplace-hub-card-description {
+  display: block;
+  max-width: 100%;
+  color: var(--hub-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 400;
+}
+
+.workplace-hub-card-cta {
+  grid-column: 3;
+  grid-row: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: end;
+  gap: 10px;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 9px 15px;
+  border: 1px solid var(--hub-color);
+  border-radius: 9px;
+  background: var(--hub-color);
+  color: #FFFFFF;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  transition:
+    filter 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.workplace-hub-card-cta:hover {
+  filter: brightness(0.94);
+  box-shadow: 0 3px 8px rgba(15, 42, 72, 0.12);
+}
+
+.workplace-hub-card-cta:focus-visible {
+  outline: 2px solid var(--hub-cyan);
+  outline-offset: 3px;
+}
+
+.workplace-hub-card-cta span {
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* Combined employer card */
+
+.workplace-hub-card-main {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.workplace-hub-card-main .workplace-hub-card-content {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+
+.workplace-hub-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+.workplace-hub-card-actions .workplace-hub-card-cta {
+  grid-column: auto;
+  grid-row: auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+/* Access notice */
+
+.workplace-hub-notice {
+  margin-top: 18px;
+  margin-bottom: 0;
+  color: #64748B;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Tablet and smaller desktop */
+
+@media (max-width: 900px) {
+  .workplace-hub-header {
+    gap: 16px;
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .workplace-hub-nav {
+    gap: 18px;
+  }
+
+  .workplace-hub-main {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .workplace-hub-card {
+    grid-template-columns: 80px 1px minmax(0, 1fr);
+    column-gap: 14px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .workplace-hub-card-icon {
+    width: 80px;
+    height: 80px;
+  }
+
+  .workplace-hub-card-icon svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .workplace-hub-card-title {
+    font-size: 16px;
+  }
+
+  .workplace-hub-card-actions {
+    gap: 6px;
+  }
+
+  .workplace-hub-card-actions .workplace-hub-card-cta {
+    padding-right: 9px;
+    padding-left: 9px;
+    font-size: 11px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 760px) {
+  .workplace-hub-header {
+    min-height: 80px;
+    height: auto;
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .workplace-hub-brand {
+    gap: 9px;
+  }
+
+  .workplace-hub-brand img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .workplace-hub-brand-copy strong {
+    font-size: 14px;
+  }
+
+  .workplace-hub-brand-copy small {
+    font-size: 10px;
+  }
+
+  .workplace-hub-nav {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .workplace-hub-nav a {
+    font-size: 11px;
+  }
+
+  .workplace-hub-main {
+    max-width: 100%;
+    padding: 16px 14px 24px;
+  }
+
+  .workplace-hub-hero {
+    height: 200px;
+    margin-bottom: 16px;
+    border-radius: 16px;
+  }
+
+  .workplace-hub-hero-overlay {
+    padding: 20px;
+  }
+
+  .workplace-hub-hero-overlay h1 {
+    max-width: 100%;
+    margin-bottom: 9px;
+    font-size: clamp(23px, 5.5vw, 32px);
+  }
+
+  .workplace-hub-hero-overlay h2 {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .workplace-hub-hero-accent {
+    width: 48px;
+    height: 3px;
+    margin-top: 13px;
+  }
+
+  .workplace-hub-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 160px;
+    gap: 12px;
+  }
+
+  .workplace-hub-card {
+    grid-template-columns: 72px 1px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 7px;
+    height: 160px;
+    min-height: 160px;
+    padding: 16px 14px;
+    border-radius: 13px;
+  }
+
+  .workplace-hub-card-icon {
+    width: 72px;
+    height: 72px;
+  }
+
+  .workplace-hub-card-icon svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  .workplace-hub-card-divider {
+    min-height: 80px;
+  }
+
+  .workplace-hub-card-title {
+    margin-bottom: 4px;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .workplace-hub-label {
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+
+  .workplace-hub-card-description {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .workplace-hub-card-cta {
+    min-height: 32px;
+    padding: 7px 11px;
+    font-size: 11px;
+  }
+
+  .workplace-hub-card-main {
+    gap: 6px;
+  }
+
+  .workplace-hub-card-actions {
+    gap: 6px;
+  }
+
+  .workplace-hub-card-actions .workplace-hub-card-cta {
+    min-height: 30px;
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .workplace-hub-notice {
+    margin-top: 14px;
+    font-size: 11px;
+  }
+}
+
+/* Narrow phones */
+
+@media (max-width: 420px) {
+  .workplace-hub-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .workplace-hub-nav {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 2px;
+  }
+
+  .workplace-hub-hero {
+    height: 190px;
+  }
+
+  .workplace-hub-hero-overlay {
+    padding: 16px;
+  }
+
+  .workplace-hub-hero-overlay h1 {
+    font-size: 23px;
+  }
+
+  .workplace-hub-hero-overlay h2 {
+    font-size: 13px;
+  }
+
+  .workplace-hub-card {
+    grid-template-columns: 56px 1px minmax(0, 1fr);
+    column-gap: 9px;
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .workplace-hub-card-icon {
+    width: 56px;
+    height: 56px;
+  }
+
+  .workplace-hub-card-icon svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .workplace-hub-card-title {
+    font-size: 14px;
+  }
+
+  .workplace-hub-card-actions .workplace-hub-card-cta {
+    padding-right: 7px;
+    padding-left: 7px;
+    font-size: 10px;
+  }
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .workplace-hub-shell *,
+  .workplace-hub-shell *::before,
+  .workplace-hub-shell *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+
+/* Approved icon sizing and card divider alignment */
+
+/* Desktop icon balance */
+.workplace-hub-icon-candidate svg,
+.workplace-hub-icon-register svg,
+.workplace-hub-icon-employer svg {
+  width: 68px;
+  height: 68px;
+}
+
+/* Subtle card-matched vertical dividers */
+.workplace-hub-card-divider {
+  background: var(--hub-color);
+  opacity: 0.55;
+}
+
+.workplace-hub-card--orange .workplace-hub-card-divider {
+  background: #94A3B8;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .workplace-hub-icon-candidate svg,
+  .workplace-hub-icon-register svg,
+  .workplace-hub-icon-employer svg {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+  .workplace-hub-icon-candidate svg,
+  .workplace-hub-icon-register svg,
+  .workplace-hub-icon-employer svg {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+/* Small mobile */
+@media (max-width: 420px) {
+  .workplace-hub-icon-candidate svg,
+  .workplace-hub-icon-register svg,
+  .workplace-hub-icon-employer svg {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Final approved visual refinements: subtitle and Microsoft logo */
+
+/* Bright cyan hero subtitle */
+.workplace-hub-hero-overlay h2 {
+  color: #00D5FF;
+}
+
+/* Microsoft four-colour logo: slightly larger desktop footprint */
+.workplace-hub-icon-staff svg {
+  width: 64px;
+  height: 64px;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .workplace-hub-icon-staff svg {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+  .workplace-hub-icon-staff svg {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Small mobile */
+@media (max-width: 420px) {
+  .workplace-hub-icon-staff svg {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+
+.workplace-hub-hero-subtitle-primary,
+.workplace-hub-hero-subtitle-secondary {
+  display: block;
+}
+
+/* Mobile final visibility refinement */
+@media (max-width: 760px) {
+  .workplace-hub-nav {
+    display: none;
+  }
+
+  .workplace-hub-hero-subtitle-primary {
+    display: none;
+  }
+
+  .workplace-hub-hero-subtitle-secondary {
+    display: block;
+    text-align: center;
+  }
+}
