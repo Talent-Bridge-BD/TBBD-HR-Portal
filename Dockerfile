@@ -9,6 +9,7 @@ COPY frontend/package*.json ./
 RUN npm ci
 
 COPY frontend/ ./
+COPY applications/ /applications/
 RUN npm run build
 
 # -----------------------------
