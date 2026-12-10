@@ -18,6 +18,28 @@ class FakeOrganizationRepository:
         return []
 
 
+class FakeNotificationRepository:
+    def get_dashboard_metrics(self, days=30):
+        assert days == 30
+        return {
+            "templates": 7,
+            "delivery_status": {
+                "sent": 12,
+                "failed": 2,
+                "pending": 1,
+            },
+        }
+
+
+class FakeAuditLogRepository:
+    def get_dashboard_metrics(self, days=30):
+        assert days == 30
+        return {
+            "recent_actions": 25,
+            "failed_events": 3,
+        }
+
+
 def setup_admin_api(monkeypatch, principal):
     monkeypatch.setattr(
         api,
@@ -28,6 +50,16 @@ def setup_admin_api(monkeypatch, principal):
         api,
         "_organization_repository",
         FakeOrganizationRepository(),
+    )
+    monkeypatch.setattr(
+        api,
+        "_notification_repository",
+        FakeNotificationRepository(),
+    )
+    monkeypatch.setattr(
+        api,
+        "_audit_log_repository",
+        FakeAuditLogRepository(),
     )
     monkeypatch.setattr(
         api.application_role_repository,
@@ -58,7 +90,17 @@ def test_dashboard_accepts_trusted_administrator_role_claim(monkeypatch):
     response = client.get("/api/administrator/dashboard")
 
     assert response.status_code == 200
-    assert response.json()["organizations"]["total"] == 0
+    data = response.json()
+    assert data["organizations"]["total"] == 0
+    assert data["notifications"]["templates"] == 7
+    assert data["notifications"]["deliveryStatus"] == {
+        "sent": 12,
+        "failed": 2,
+        "pending": 1,
+    }
+    assert data["system"]["recentActions"] == 25
+    assert data["system"]["failedEvents"] == 3
+    assert data["reportingPeriodDays"] == 30
 
 
 def test_dashboard_rejects_principal_without_administrator_role(monkeypatch):
