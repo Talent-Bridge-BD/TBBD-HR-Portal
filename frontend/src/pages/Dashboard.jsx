@@ -163,18 +163,63 @@ export default function Dashboard({ auth, onNavigate }) {
   useEffect(() => {
     if (!isAdministrator && !isHRManager) return
 
-    authenticatedFetch('/api/employer/dashboard')
-      .then((response) => {
+    if (organizationLoading) return
+
+    if (!selectedOrganizationId) {
+      setOperations({
+        active_jobs: 0,
+        new_applications: 0,
+        candidates_pipeline: 0,
+        interviews_upcoming: 0,
+      })
+      return
+    }
+
+    let cancelled = false
+
+    async function loadOperations() {
+      try {
+        const organizationId = encodeURIComponent(selectedOrganizationId)
+        const response = await authenticatedFetch(
+          `/api/employer/dashboard?organization_id=${organizationId}`
+        )
+
         if (!response.ok) {
-          throw new Error('Unable to load operations dashboard')
+          throw new Error(
+            `Unable to load operations dashboard (${response.status})`
+          )
         }
-        return response.json()
-      })
-      .then((data) => {
-        setOperations(data.stats || {})
-      })
-      .catch((error) => console.error(error))
-  }, [isAdministrator, isHRManager])
+
+        const data = await response.json()
+
+        if (!cancelled) {
+          setOperations(data.stats || {})
+        }
+      } catch (error) {
+        console.error(error)
+
+        if (!cancelled) {
+          setOperations({
+            active_jobs: 0,
+            new_applications: 0,
+            candidates_pipeline: 0,
+            interviews_upcoming: 0,
+          })
+        }
+      }
+    }
+
+    loadOperations()
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    isAdministrator,
+    isHRManager,
+    organizationLoading,
+    selectedOrganizationId,
+  ])
 
   useEffect(() => {
     if (!isAdministrator && !isHRManager) return
