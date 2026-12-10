@@ -194,6 +194,46 @@ class AdministratorNotificationRepository:
                 for row in rows
             ]
 
+    def get_dashboard_metrics(self, days: int = 30) -> dict:
+        """Return aggregate notification metrics without recipient data."""
+        days = max(1, min(int(days), 365))
+
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM dbo.notification_templates)
+                        AS template_count,
+                    COALESCE(SUM(
+                        CASE WHEN UPPER(LTRIM(RTRIM(status))) = 'SENT'
+                        THEN 1 ELSE 0 END
+                    ), 0) AS sent_count,
+                    COALESCE(SUM(
+                        CASE WHEN UPPER(LTRIM(RTRIM(status))) = 'FAILED'
+                        THEN 1 ELSE 0 END
+                    ), 0) AS failed_count,
+                    COALESCE(SUM(
+                        CASE WHEN UPPER(LTRIM(RTRIM(status))) = 'PENDING'
+                        THEN 1 ELSE 0 END
+                    ), 0) AS pending_count
+                FROM dbo.notification_delivery_logs
+                WHERE created_at >= DATEADD(day, ?, SYSUTCDATETIME())
+                """,
+                -days,
+            )
+            row = cursor.fetchone()
+
+            return {
+                "templates": int(row.template_count or 0),
+                "delivery_status": {
+                    "sent": int(row.sent_count or 0),
+                    "failed": int(row.failed_count or 0),
+                    "pending": int(row.pending_count or 0),
+                },
+            }
+
+
     def create_delivery_log(
         self,
         recipient: str,
