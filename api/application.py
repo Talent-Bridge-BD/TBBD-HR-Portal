@@ -61,6 +61,7 @@ def get_application_authorization_context(
     if not is_global_administrator(context):
         principal_email = str(principal.get("email") or "").strip()
         application_user_id = str(principal_id)
+        ambiguous_email = False
 
         if principal_email:
             try:
@@ -68,19 +69,16 @@ def get_application_authorization_context(
                     principal_email
                 )
             except ValueError:
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        "Multiple user profiles match the signed-in email."
-                    ),
-                )
+                profile = None
+                ambiguous_email = True
 
             if profile is not None:
                 application_user_id = str(profile.user_id)
 
         try:
             has_application_admin_role = (
-                application_role_repository.has_role(
+                not ambiguous_email
+                and application_role_repository.has_role(
                     application_user_id,
                     "Administrator",
                 )
