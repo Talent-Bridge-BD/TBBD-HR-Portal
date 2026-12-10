@@ -240,17 +240,77 @@ class AuditLogRepository:
                 for row in rows
             ]
 
-    def count_recent_failures(self) -> int:
+    def get_dashboard_metrics(self, days: int = 30) -> dict:
+        """Count audit actions and failures within an explicit UTC window."""
+        days = max(1, min(int(days), 365))
 
         with self._connection() as connection:
             cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS recent_actions,
+                    COALESCE(SUM(
+                        CASE WHEN status = 'failure'
+                        THEN 1 ELSE 0 END
+                    ), 0) AS failed_events
+                FROM dbo.audit_logs
+                WHERE created_at >= DATEADD(day, ?, SYSUTCDATETIME())
+                """,
+                -days,
+            )
+            row = cursor.fetchone()
 
+            return {
+                "recent_actions": int(row.recent_actions or 0),
+                "failed_events": int(row.failed_events or 0),
+            }
+
+
+    def count_recent_failures(self, days: int = 30) -> int:
+        """Count failed audit events from the last requested days (UTC)."""
+        days = max(1, min(int(days), 365))
+
+        with self._connection() as connection:
+            cursor = connection.cursor()
             cursor.execute(
                 """
                 SELECT COUNT(*)
                 FROM dbo.audit_logs
                 WHERE status = 'failure'
-                """
+                  AND created_at >= DATEADD(day, ?, SYSUTCDATETIME())
+                """,
+                -days,
             )
-
             return int(cursor.fetchone()[0])
+
+    def get_recent_activity_counts(self, days: int = 30) -> dict:
+        days = max(1, min(int(days), 3650))
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_actions,
+                    COALESCE(
+                        SUM(
+                            CASE
+                                WHEN status = 'failure' THEN 1
+                                ELSE 0
+                            END
+                        ),
+                        0
+                    ) AS failed_events
+                FROM dbo.audit_logs
+                WHERE created_at >= DATEADD(
+                    DAY, ?, SYSUTCDATETIME()
+                )
+                """,
+                -days,
+            )
+            row = cursor.fetchone()
+
+            return {
+                "recentActions": int(row.total_actions or 0),
+                "failedEvents": int(row.failed_events or 0),
+            }

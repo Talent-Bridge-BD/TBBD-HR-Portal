@@ -140,6 +140,52 @@ class AdministratorNotificationRepository:
             ]
 
 
+    def count_templates(self) -> int:
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM dbo.notification_templates
+                """
+            )
+            return int(cursor.fetchone()[0] or 0)
+
+    def get_delivery_status_counts(self, days: int = 30) -> dict:
+        days = max(1, min(int(days), 3650))
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    UPPER(LTRIM(RTRIM(status))) AS delivery_status,
+                    COUNT(*) AS delivery_count
+                FROM dbo.notification_delivery_logs
+                WHERE created_at >= DATEADD(
+                    DAY, ?, SYSUTCDATETIME()
+                )
+                GROUP BY UPPER(LTRIM(RTRIM(status)))
+                """,
+                -days,
+            )
+
+            result = {
+                "sent": 0,
+                "failed": 0,
+                "pending": 0,
+                "total": 0,
+            }
+
+            for row in cursor.fetchall():
+                status = str(row.delivery_status or "").strip().lower()
+                count = int(row.delivery_count or 0)
+                result["total"] += count
+
+                if status in {"sent", "failed", "pending"}:
+                    result[status] += count
+
+            return result
+
     def update_template(self, template_id, subject: str, html_body: str):
         with self._connection() as connection:
             cursor = connection.cursor()
@@ -193,6 +239,46 @@ class AdministratorNotificationRepository:
                 }
                 for row in rows
             ]
+
+    def get_dashboard_metrics(self, days: int = 30) -> dict:
+        """Return aggregate notification metrics without recipient data."""
+        days = max(1, min(int(days), 365))
+
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM dbo.notification_templates)
+                        AS template_count,
+                    COALESCE(SUM(
+                        CASE WHEN UPPER(LTRIM(RTRIM(status))) = 'SENT'
+                        THEN 1 ELSE 0 END
+                    ), 0) AS sent_count,
+                    COALESCE(SUM(
+                        CASE WHEN UPPER(LTRIM(RTRIM(status))) = 'FAILED'
+                        THEN 1 ELSE 0 END
+                    ), 0) AS failed_count,
+                    COALESCE(SUM(
+                        CASE WHEN UPPER(LTRIM(RTRIM(status))) = 'PENDING'
+                        THEN 1 ELSE 0 END
+                    ), 0) AS pending_count
+                FROM dbo.notification_delivery_logs
+                WHERE created_at >= DATEADD(day, ?, SYSUTCDATETIME())
+                """,
+                -days,
+            )
+            row = cursor.fetchone()
+
+            return {
+                "templates": int(row.template_count or 0),
+                "delivery_status": {
+                    "sent": int(row.sent_count or 0),
+                    "failed": int(row.failed_count or 0),
+                    "pending": int(row.pending_count or 0),
+                },
+            }
+
 
     def create_delivery_log(
         self,
