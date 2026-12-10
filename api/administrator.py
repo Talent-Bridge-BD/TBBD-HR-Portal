@@ -7,6 +7,10 @@ from repositories.administrator_notifications import (
 from repositories.audit_logs import AuditLogRepository
 from repositories.application_roles import application_role_repository
 from repositories.user_profile import SqlUserProfileRepository
+from repositories.administrator_notifications import (
+    AdministratorNotificationRepository,
+)
+from repositories.audit_logs import AuditLogRepository
 from services.authorization import (
     AUTHORIZATION_ROLES,
     build_authorization_context_from_principal,
@@ -104,10 +108,14 @@ def _get_administrator_context(request: Request):
 def get_administrator_dashboard(request: Request):
     _get_administrator_context(request)
 
-    organizations = (
-        _organization_repository.list_active_organizations()
-    )
+    organizations = _organization_repository.list_active_organizations()
     members = _organization_repository.list_all_members()
+    notification_metrics = _notification_repository.get_dashboard_metrics(
+        days=30
+    )
+    activity_metrics = _audit_log_repository.get_dashboard_metrics(
+        days=30
+    )
 
     notification_template_count = _notification_repository.count_templates()
     delivery_status_counts = (
@@ -120,28 +128,19 @@ def get_administrator_dashboard(request: Request):
     return {
         "organizations": {
             "total": len(organizations),
-            "active": len(
-                [
-                    organization
-                    for organization in organizations
-                    if organization.status == "active"
-                ]
+            "active": sum(
+                1
+                for organization in organizations
+                if organization.status == "active"
             ),
         },
         "users": {
-            "total": len(
-                {
-                    member.user_id
-                    for member in members
-                }
-            ),
-            "active": len(
-                {
-                    member.user_id
-                    for member in members
-                    if member.status == "active"
-                }
-            ),
+            "total": len({member.user_id for member in members}),
+            "active": len({
+                member.user_id
+                for member in members
+                if member.status == "active"
+            }),
         },
         "roles": {
             "total": len(AUTHORIZATION_ROLES),
@@ -157,4 +156,5 @@ def get_administrator_dashboard(request: Request):
             "recentActions": activity_counts["recentActions"],
             "failedEvents": activity_counts["failedEvents"],
         },
+        "reportingPeriodDays": 30,
     }

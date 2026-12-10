@@ -7,6 +7,14 @@ function displayMetric(value) {
   return value === null || value === undefined ? "—" : value;
 }
 
+function displayDeliveryStatus(value) {
+  if (!value || typeof value !== "object") {
+    return "—";
+  }
+
+  return `${value.sent ?? 0} sent · ${value.failed ?? 0} failed · ${value.pending ?? 0} pending`;
+}
+
 export default function AdministratorDashboard({ onNavigate }) {
   const [dashboard, setDashboard] = useState(null);
 
@@ -146,7 +154,7 @@ export default function AdministratorDashboard({ onNavigate }) {
 
         <p>
           Manage organizations, users, access, notifications, and system
-          configuration.
+          configuration. Delivery and activity counts cover the last 30 days.
         </p>
       </div>
 

@@ -102,6 +102,7 @@ def test_dashboard_accepts_trusted_administrator_role_claim(monkeypatch):
     }
     assert data["system"]["recentActions"] == 15
     assert data["system"]["failedEvents"] == 3
+    assert data["reportingPeriodDays"] == 30
 
 
 def test_dashboard_rejects_principal_without_administrator_role(monkeypatch):
