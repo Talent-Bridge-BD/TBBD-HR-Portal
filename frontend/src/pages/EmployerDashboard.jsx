@@ -168,6 +168,17 @@ export default function EmployerDashboard({ auth, onNavigate }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (organizationLoading) {
+      return
+    }
+
+    if (!selectedOrganization?.id) {
+      setLoading(false)
+      setDashboard(emptyDashboard)
+      setError('Please select an operating organization to load the dashboard.')
+      return
+    }
+
     let cancelled = false
 
     async function loadDashboard() {
@@ -175,7 +186,13 @@ export default function EmployerDashboard({ auth, onNavigate }) {
         setLoading(true)
         setError('')
 
-        const response = await authenticatedFetch('/api/employer/dashboard')
+        const params = new URLSearchParams({
+          organization_id: selectedOrganization.id,
+        })
+
+        const response = await authenticatedFetch(
+          `/api/employer/dashboard?${params.toString()}`
+        )
 
         if (!response.ok) {
           if (response.status === 401) {
@@ -210,7 +227,7 @@ export default function EmployerDashboard({ auth, onNavigate }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [organizationLoading, selectedOrganization?.id])
 
   const { stats, pipeline } = dashboard
   const roles = Array.isArray(auth?.roles) ? auth.roles : []
