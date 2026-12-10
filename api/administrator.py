@@ -110,13 +110,6 @@ def get_administrator_dashboard(request: Request):
 
     organizations = _organization_repository.list_active_organizations()
     members = _organization_repository.list_all_members()
-    notification_metrics = _notification_repository.get_dashboard_metrics(
-        days=30
-    )
-    activity_metrics = _audit_log_repository.get_dashboard_metrics(
-        days=30
-    )
-
     notification_template_count = _notification_repository.count_templates()
     delivery_status_counts = (
         _notification_repository.get_delivery_status_counts(days=30)

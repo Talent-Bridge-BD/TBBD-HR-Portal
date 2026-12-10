@@ -25,6 +25,29 @@ class FakeOrganizationRepository:
         return []
 
 
+class FakeAdministratorNotificationRepository:
+    def count_templates(self):
+        return 4
+
+    def get_delivery_status_counts(self, days=30):
+        assert days == 30
+        return {
+            "sent": 0,
+            "failed": 0,
+            "pending": 0,
+            "total": 0,
+        }
+
+
+class FakeAuditLogRepository:
+    def get_recent_activity_counts(self, days=30):
+        assert days == 30
+        return {
+            "recentActions": 0,
+            "failedEvents": 0,
+        }
+
+
 def make_request(claims):
     encoded = base64.b64encode(
         json.dumps({"claims": claims}).encode("utf-8")
@@ -49,6 +72,16 @@ def fake_organization_repository(monkeypatch):
         administrator,
         "_organization_repository",
         repository,
+    )
+    monkeypatch.setattr(
+        administrator,
+        "_notification_repository",
+        FakeAdministratorNotificationRepository(),
+    )
+    monkeypatch.setattr(
+        administrator,
+        "_audit_log_repository",
+        FakeAuditLogRepository(),
     )
     return repository
 
