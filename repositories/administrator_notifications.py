@@ -140,6 +140,52 @@ class AdministratorNotificationRepository:
             ]
 
 
+    def count_templates(self) -> int:
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM dbo.notification_templates
+                """
+            )
+            return int(cursor.fetchone()[0] or 0)
+
+    def get_delivery_status_counts(self, days: int = 30) -> dict:
+        days = max(1, min(int(days), 3650))
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    UPPER(LTRIM(RTRIM(status))) AS delivery_status,
+                    COUNT(*) AS delivery_count
+                FROM dbo.notification_delivery_logs
+                WHERE created_at >= DATEADD(
+                    DAY, ?, SYSUTCDATETIME()
+                )
+                GROUP BY UPPER(LTRIM(RTRIM(status)))
+                """,
+                -days,
+            )
+
+            result = {
+                "sent": 0,
+                "failed": 0,
+                "pending": 0,
+                "total": 0,
+            }
+
+            for row in cursor.fetchall():
+                status = str(row.delivery_status or "").strip().lower()
+                count = int(row.delivery_count or 0)
+                result["total"] += count
+
+                if status in {"sent", "failed", "pending"}:
+                    result[status] += count
+
+            return result
+
     def update_template(self, template_id, subject: str, html_body: str):
         with self._connection() as connection:
             cursor = connection.cursor()

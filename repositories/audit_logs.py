@@ -254,3 +254,34 @@ class AuditLogRepository:
             )
 
             return int(cursor.fetchone()[0])
+
+    def get_recent_activity_counts(self, days: int = 30) -> dict:
+        days = max(1, min(int(days), 3650))
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_actions,
+                    COALESCE(
+                        SUM(
+                            CASE
+                                WHEN status = 'failure' THEN 1
+                                ELSE 0
+                            END
+                        ),
+                        0
+                    ) AS failed_events
+                FROM dbo.audit_logs
+                WHERE created_at >= DATEADD(
+                    DAY, ?, SYSUTCDATETIME()
+                )
+                """,
+                -days,
+            )
+            row = cursor.fetchone()
+
+            return {
+                "recentActions": int(row.total_actions or 0),
+                "failedEvents": int(row.failed_events or 0),
+            }

@@ -92,8 +92,20 @@ export default function AdministratorDashboard({ onNavigate }) {
           displayMetric(dashboard?.notifications?.templates),
         ],
         [
-          "Delivery Status",
-          displayMetric(dashboard?.notifications?.deliveryStatus),
+          "Deliveries (30 days)",
+          displayMetric(dashboard?.notifications?.deliveryStatus?.total),
+        ],
+        [
+          "Sent (30 days)",
+          displayMetric(dashboard?.notifications?.deliveryStatus?.sent),
+        ],
+        [
+          "Failed (30 days)",
+          displayMetric(dashboard?.notifications?.deliveryStatus?.failed),
+        ],
+        [
+          "Pending (30 days)",
+          displayMetric(dashboard?.notifications?.deliveryStatus?.pending),
         ],
       ],
       action: "notifications",
@@ -114,11 +126,11 @@ export default function AdministratorDashboard({ onNavigate }) {
       description: "Monitor system events and audit history.",
       metrics: [
         [
-          "Recent Actions",
+          "Recent Actions (30 days)",
           displayMetric(dashboard?.system?.recentActions),
         ],
         [
-          "Failed Events",
+          "Failed Events (30 days)",
           displayMetric(dashboard?.system?.failedEvents),
         ],
       ],
