@@ -92,8 +92,13 @@ export function OrganizationProvider({ auth, children }) {
          })
 
           const organizations = (data?.organizations || []).filter(
-         (organization) => organizationIds.includes(organization.id),
-         )
+            (organization) =>
+              organizationIds.some(
+                (id) =>
+                  String(id).trim().toLowerCase() ===
+                  String(organization.id).trim().toLowerCase(),
+              ),
+          )
 
            console.log("ORG FILTER RESULT", organizations)
 
@@ -146,11 +151,17 @@ export function OrganizationProvider({ auth, children }) {
       return
     }
 
-    const savedOrganizationIsAvailable = availableOrganizations.some(
-      (organization) => organization.id === selectedOrganizationId,
+    const savedOrganization = availableOrganizations.find(
+      (organization) =>
+        String(organization.id).trim().toLowerCase() ===
+        String(selectedOrganizationId).trim().toLowerCase(),
     )
 
-    if (savedOrganizationIsAvailable) {
+    if (savedOrganization) {
+      if (savedOrganization.id !== selectedOrganizationId) {
+        setSelectedOrganizationIdState(savedOrganization.id)
+        window.localStorage.setItem(STORAGE_KEY, savedOrganization.id)
+      }
       return
     }
 
@@ -173,22 +184,26 @@ export function OrganizationProvider({ auth, children }) {
   ])
 
   function setSelectedOrganizationId(organizationId) {
-    const isAvailable = availableOrganizations.some(
-      (organization) => organization.id === organizationId,
+    const matchingOrganization = availableOrganizations.find(
+      (organization) =>
+        String(organization.id).trim().toLowerCase() ===
+        String(organizationId).trim().toLowerCase(),
     )
 
-    if (!isAvailable) {
+    if (!matchingOrganization) {
       return
     }
 
-    setSelectedOrganizationIdState(organizationId)
-    window.localStorage.setItem(STORAGE_KEY, organizationId)
+    setSelectedOrganizationIdState(matchingOrganization.id)
+    window.localStorage.setItem(STORAGE_KEY, matchingOrganization.id)
   }
 
   const selectedOrganization = useMemo(
     () =>
       availableOrganizations.find(
-        (organization) => organization.id === selectedOrganizationId,
+        (organization) =>
+          String(organization.id).trim().toLowerCase() ===
+          String(selectedOrganizationId).trim().toLowerCase(),
       ) || null,
     [availableOrganizations, selectedOrganizationId],
   )
