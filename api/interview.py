@@ -20,6 +20,7 @@ from services.interview import InterviewService
 from services.notification_service import NotificationService
 from services.notifications import NotificationService as PortalNotificationService
 from services.local_auth import get_request_principal
+from services.employer_identity import resolve_employer_principal
 
 
 router = APIRouter(
@@ -72,6 +73,7 @@ def get_interview_authorization_context(
     request: Request,
 ):
     principal = get_request_principal(request)
+    principal = resolve_employer_principal(principal)
 
     if not principal:
         raise HTTPException(

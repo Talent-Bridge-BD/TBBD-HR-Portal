@@ -19,6 +19,7 @@ from services.authorization import (
 )
 
 from services.local_auth import get_request_principal
+from services.employer_identity import resolve_employer_principal
 from services.job import JobService
 
 from services.job_request import JobRequestService
@@ -68,6 +69,7 @@ def _claim_values(
 
 def get_job_request_authorization_context(request: Request):
     principal = get_request_principal(request)
+    principal = resolve_employer_principal(principal)
 
     if not principal:
         raise HTTPException(

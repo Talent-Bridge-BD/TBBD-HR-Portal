@@ -16,6 +16,7 @@ from services.authorization import (
 )
 from services.job import JobService
 from services.local_auth import get_request_principal
+from services.employer_identity import resolve_employer_principal
 
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -63,6 +64,7 @@ class ApplicationDeadlineUpdate(BaseModel):
 
 def get_job_authorization_context(request: Request):
     principal = get_request_principal(request)
+    principal = resolve_employer_principal(principal)
 
     if not principal or not principal.get("id"):
         raise HTTPException(

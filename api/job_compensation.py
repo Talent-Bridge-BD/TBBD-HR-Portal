@@ -15,6 +15,7 @@ from services.authorization import (
 from services.job import JobService
 from services.job_compensation import JobCompensationService
 from services.local_auth import get_request_principal
+from services.employer_identity import resolve_employer_principal
 
 
 router = APIRouter(
@@ -63,6 +64,7 @@ def get_job_compensation_authorization_context(
     request: Request,
 ):
     principal = get_request_principal(request)
+    principal = resolve_employer_principal(principal)
 
     if not principal:
         raise HTTPException(
@@ -83,6 +85,18 @@ def get_job_compensation_authorization_context(
         claims = []
 
     group_ids = _claim_values(claims, "groups")
+
+    principal_groups = principal.get("groups") or []
+    if isinstance(principal_groups, str):
+        principal_groups = [principal_groups]
+
+    if isinstance(principal_groups, (list, tuple, set)):
+        group_ids.update(
+            str(group_id).strip()
+            for group_id in principal_groups
+            if str(group_id).strip()
+        )
+
     token_roles = _claim_values(claims, "roles")
 
     roles = set(token_roles)
