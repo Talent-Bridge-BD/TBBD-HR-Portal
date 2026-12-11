@@ -92,12 +92,12 @@ export default function App() {
     let mounted = true
 
     Promise.resolve(
-      import.meta.env.DEV
-        ? (isCandidateMode ? initializeCandidateMsal() : initializeMsal())
-        : undefined
+      isCandidateMode
+        ? initializeCandidateMsal()
+        : (import.meta.env.DEV ? initializeMsal() : undefined)
     )
       .then(() =>
-        import.meta.env.DEV && isCandidateMode
+        isCandidateMode
           ? getCandidateCurrentUser()
           : getCurrentUser()
       )
