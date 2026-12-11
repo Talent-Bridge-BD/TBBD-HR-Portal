@@ -17,6 +17,7 @@ from services.candidate import CandidateService
 from services.hiring import HiringService
 from services.notification_service import NotificationService
 from services.local_auth import get_request_principal
+from services.employer_identity import resolve_employer_principal
 from services.notifications import NotificationService as PortalNotificationService
 from services.offer_letter import generate_offer_letter
 
@@ -74,6 +75,7 @@ def get_hiring_authorization_context(
     request: Request,
 ):
     principal = get_request_principal(request)
+    principal = resolve_employer_principal(principal)
 
     if not principal:
         raise HTTPException(

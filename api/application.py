@@ -14,6 +14,7 @@ from services.authorization import (
     is_global_administrator,
 )
 from services.local_auth import get_request_principal
+from services.employer_identity import resolve_employer_principal
 
 
 router = APIRouter(
@@ -36,6 +37,7 @@ def get_application_authorization_context(
     request: Request,
 ):
     principal = get_request_principal(request)
+    principal = resolve_employer_principal(principal)
     if not principal:
         raise HTTPException(
             status_code=401,
@@ -63,7 +65,7 @@ def get_application_authorization_context(
         application_user_id = str(principal_id)
         ambiguous_email = False
 
-        if principal_email:
+        if principal_email and not authorization_principal.get("_employer_external_identity_resolved"):
             try:
                 profile = _user_profile_repository.get_by_email(
                     principal_email
