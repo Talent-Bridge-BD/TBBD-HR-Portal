@@ -217,22 +217,23 @@ export async function authenticatedFetch(url, options = {}) {
   const headers = new Headers(options.headers || {})
 
   const candidateMode =
-    import.meta.env.DEV &&
-    (
-      new URLSearchParams(window.location.search).get('authMode') === 'candidate' ||
-      Boolean(candidateMsalInstance.getActiveAccount())
-    )
+    new URLSearchParams(window.location.search).get('authMode') === 'candidate'
 
   if (candidateMode) {
-    const accessToken = await getCandidateAccessToken()
+    const candidateAccount = candidateMsalInstance.getActiveAccount()
 
-    if (!accessToken) {
-      throw new Error(
-        'Candidate authentication is redirecting. Please try again after sign-in completes.'
-      )
+    if (candidateAccount) {
+      const accessToken = await getCandidateAccessToken()
+
+      if (!accessToken) {
+        throw new Error(
+          'Candidate authentication is redirecting. Please try again after sign-in completes.'
+        )
+      }
+
+      headers.set('Authorization', `Bearer ${accessToken}`)
     }
-
-    headers.set('Authorization', `Bearer ${accessToken}`)
+    // Without a Candidate MSAL account, use the Easy Auth session cookie.
   } else {
     const account = msalInstance.getActiveAccount()
 
