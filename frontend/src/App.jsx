@@ -20,6 +20,7 @@ import SystemActivity from './pages/SystemActivity'
 import NotificationSettings from './pages/NotificationSettings'
 import AdministratorNotifications from './pages/AdministratorNotifications'
 import EmployerAccessRequests from './pages/EmployerAccessRequests'
+import EmployerAccessRequest from './pages/EmployerAccessRequest'
 import CandidateApprovals from './pages/CandidateApprovals'
 import EmployerDashboard from './pages/EmployerDashboard'
 import EmployerOrganization from './pages/EmployerOrganization'
@@ -52,9 +53,12 @@ import CandidateHelpSupport from './pages/CandidateHelpSupport'
 import { getCurrentUser, signIn } from './utils/auth'
 import { OrganizationProvider } from './context/OrganizationContext'
 import OrganizationSelector from './components/OrganizationSelector'
-import WorkplaceHub from './components/WorkplaceHub'
+import WorkplaceHub from './components/SignInLandingPage-v1-approved'
+import './employer-access-request.css'
 
 const STAFF_LOGIN_URL = '/.auth/login/aad?post_login_redirect_uri=%2F%3Fportal%3D1'
+const EMPLOYER_LOGIN_URL = 'https://employer.talentbridgebd.com/.auth/login/TBBDEmployerExternalID'
+
 const CANDIDATE_LOGIN_URL = '/.auth/login/TBBDCandidateExternalID?post_login_redirect_uri=%2F%3FauthMode%3Dcandidate'
 const CANDIDATE_REGISTRATION_URL = '/.auth/login/TBBDCandidateExternalID?prompt=create&post_login_redirect_uri=%2F%3FauthMode%3Dcandidate%26registration%3D1'
 
@@ -67,6 +71,8 @@ export default function App() {
 
   const isCandidateMode =
     new URLSearchParams(window.location.search).get('authMode') === 'candidate'
+  const isEmployerAccessRequest =
+    window.location.pathname === '/employer-access-request'
 
   useEffect(() => {
     let mounted = true
@@ -104,6 +110,10 @@ export default function App() {
     }
   }, [])
 
+  if (isEmployerAccessRequest) {
+    return <EmployerAccessRequest />
+  }
+
   if (authLoading) {
     return (
       <div className="app-shell">
@@ -118,6 +128,7 @@ export default function App() {
     return (
       <WorkplaceHub
         staffLoginUrl={STAFF_LOGIN_URL}
+        employerLoginUrl={EMPLOYER_LOGIN_URL}
         candidateLoginUrl={CANDIDATE_LOGIN_URL}
         candidateRegistrationUrl={CANDIDATE_REGISTRATION_URL}
       />
