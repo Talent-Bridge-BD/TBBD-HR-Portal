@@ -500,3 +500,101 @@ def test_onboarding_service_rejects_invalid_status():
         assert "Invalid onboarding status" in str(exc)
     else:
         raise AssertionError("Expected ValueError")
+
+
+def standard_employer_headers():
+    return {
+        "X-MS-CLIENT-PRINCIPAL-ID": "user-001",
+        "X-MS-CLIENT-PRINCIPAL-NAME": "employer@example.test",
+        "X-MS-CLIENT-PRINCIPAL": make_principal(
+            "user-001",
+            "Test Employer",
+        ),
+    }
+
+
+def fake_standard_employer_repository():
+    return type(
+        "FakeOrganizationRepository",
+        (),
+        {
+            "get_active_memberships": lambda self, user_id: [
+                type(
+                    "Membership",
+                    (),
+                    {
+                        "user_id": user_id,
+                        "organization_id": ORGANIZATION_ID,
+                        "status": "active",
+                        "role": "Employer",
+                    },
+                )()
+            ]
+        },
+    )()
+
+
+def test_onboarding_standard_employer_cannot_create(monkeypatch):
+    monkeypatch.setattr(
+        onboarding_api,
+        "_organization_repository",
+        fake_standard_employer_repository(),
+    )
+    monkeypatch.setattr(
+        onboarding_api,
+        "_onboarding_service",
+        type(
+            "FakeOnboardingService",
+            (),
+            {
+                "create": lambda self, **kwargs: (
+                    (_ for _ in ()).throw(
+                        AssertionError("Create must not be called")
+                    )
+                ),
+            },
+        )(),
+    )
+
+    client = TestClient(app)
+    response = client.post(
+        f"/api/onboarding?organization_id={ORGANIZATION_ID}",
+        headers=standard_employer_headers(),
+        json={"application_id": APPLICATION_ID},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Onboarding update role is required"
+
+
+def test_onboarding_standard_employer_cannot_update(monkeypatch):
+    monkeypatch.setattr(
+        onboarding_api,
+        "_organization_repository",
+        fake_standard_employer_repository(),
+    )
+    monkeypatch.setattr(
+        onboarding_api,
+        "_onboarding_service",
+        type(
+            "FakeOnboardingService",
+            (),
+            {
+                "get": lambda self, onboarding_id: (
+                    (_ for _ in ()).throw(
+                        AssertionError("Onboarding lookup must not be called")
+                    )
+                ),
+            },
+        )(),
+    )
+
+    client = TestClient(app)
+    response = client.put(
+        f"/api/onboarding/{ONBOARDING_ID}?organization_id={ORGANIZATION_ID}",
+        headers=standard_employer_headers(),
+        json={"status": "Pending"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Onboarding update role is required"

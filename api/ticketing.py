@@ -1,13 +1,15 @@
 from datetime import datetime
+import hashlib
+import json
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from repositories.application import SqlApplicationRepository
 from repositories.audit_logs import AuditLogRepository
 from repositories.organization import SqlOrganizationRepository
-from repositories.ticketing import SqlTicketingRepository
+from repositories.ticketing import SqlTicketingRepository, IdempotencyConflictError
 from services.authorization import (
     build_authorization_context_from_principal,
     has_any_role,
@@ -145,11 +147,28 @@ def list_ticketing(
 def create_ticketing(
     request: TicketingCreateRequest,
     http_request: Request,
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
 ):
     _require_application_access(http_request, request.application_id)
+    principal = get_request_principal(http_request) or {}
 
     try:
-        ticketing = _service.create(
+        canonical_request = json.dumps(
+            request.dict(),
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
+        )
+        request_hash = hashlib.sha256(
+            canonical_request.encode("utf-8")
+        ).hexdigest()
+
+        return _service.create_idempotent(
+            user_id=str(principal["id"]),
+            user_email=principal.get("email"),
+            user_name=principal.get("name"),
+            idempotency_key=idempotency_key.strip(),
+            request_hash=request_hash,
             application_id=request.application_id,
             airline_name=request.airline_name,
             flight_number=request.flight_number,
@@ -160,30 +179,10 @@ def create_ticketing(
             departure_datetime=request.departure_datetime,
             arrival_datetime=request.arrival_datetime,
         )
-
-        principal = get_request_principal(http_request) or {}
-
-        _audit_log_repository.create_log(
-            user_id=principal.get("id"),
-            user_email=principal.get("email"),
-            user_name=principal.get("name"),
-            organization_id=None,
-            event_type="ticketing",
-            action="create",
-            entity_type="ticketing",
-            entity_id=str(ticketing.id),
-            status="success",
-            details={
-                "application_id": str(request.application_id),
-            },
-        )
-
-        return ticketing
+    except IdempotencyConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=str(exc),
-        )
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @router.get("/{ticketing_id}")
