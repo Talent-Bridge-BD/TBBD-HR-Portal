@@ -10,12 +10,14 @@ from repositories.onboarding import SqlOnboardingRepository
 from repositories.ticketing import SqlTicketingRepository
 from repositories.visa_processing import SqlVisaProcessingRepository
 from repositories.organization import SqlOrganizationRepository
+from repositories.external_identity import SqlExternalIdentityMappingRepository
 from services.authorization import (
     build_authorization_context,
     is_global_administrator,
 )
 from services.deployment_readiness import DeploymentReadinessService
 from services.local_auth import get_request_principal
+from services.identity_resolution import resolve_application_user_id
 from services.onboarding import OnboardingService
 
 
@@ -31,6 +33,9 @@ _onboarding_service = OnboardingService(
 
 _application_repository = SqlApplicationRepository()
 _organization_repository = SqlOrganizationRepository()
+_identity_mapping_repository = SqlExternalIdentityMappingRepository(
+    _organization_repository._connection
+)
 _medical_repository = SqlMedicalExaminationRepository()
 _visa_repository = SqlVisaProcessingRepository()
 _ticketing_repository = SqlTicketingRepository()
@@ -92,54 +97,35 @@ def _get_authorization_context(
     request: Request,
 ):
     principal = get_request_principal(request)
-
     if not principal:
         raise HTTPException(
             status_code=401,
             detail="Authenticated user identity is required",
         )
 
-    principal_id = principal.get("id")
-
-    if not principal_id:
-        raise HTTPException(
-            status_code=401,
-            detail="Authenticated user identity is required",
-        )
+    application_user_id = resolve_application_user_id(
+        principal,
+        _identity_mapping_repository,
+    )
 
     claims = principal.get("claims", [])
     group_ids = _claim_values(claims, "groups")
     token_roles = _claim_values(claims, "roles")
-
     roles = set(token_roles)
 
     if EMPLOYER_MANAGER_GROUP_ID in group_ids:
         roles.add("Employer Manager")
-
     if HR_MANAGER_GROUP_ID in group_ids:
         roles.add("HR Manager")
-
     if ADMINISTRATOR_GROUP_ID in group_ids:
         roles.add("Administrator")
 
-    allowed_roles = {
-        "Employer Manager",
-        "HR Manager",
-        "Administrator",
-    }
-
-    if not roles.intersection(allowed_roles):
-        raise HTTPException(
-            status_code=403,
-            detail="Recruitment management role is required",
-        )
-
     memberships = _organization_repository.get_active_memberships(
-        principal_id,
+        application_user_id,
     )
 
     return build_authorization_context(
-        user_id=principal_id,
+        user_id=application_user_id,
         roles=roles,
         memberships=memberships,
     )
@@ -150,16 +136,13 @@ def _require_organization_access(
     organization_id: str,
 ):
     context = _get_authorization_context(request)
-
     if is_global_administrator(context):
         return context
-
     if organization_id not in context.organization_ids:
         raise HTTPException(
             status_code=403,
             detail="User is not authorized for this organization",
         )
-
     return context
 
 
@@ -167,16 +150,17 @@ def _require_organization_write_access(
     request: Request,
     organization_id: str,
 ):
-    context = _get_authorization_context(request)
-    if is_global_administrator(context):
-        return context
-
-    if organization_id not in context.organization_ids:
+    context = _require_organization_access(
+        request,
+        organization_id,
+    )
+    if not context.roles.intersection(
+        {"Employer Manager", "HR Manager", "Administrator"}
+    ):
         raise HTTPException(
             status_code=403,
-            detail="User is not authorized for this organization",
+            detail="Onboarding update role is required",
         )
-
     return context
 
 
@@ -186,7 +170,7 @@ async def create_onboarding(
     organization_id: str,
     request: Request,
 ):
-    _require_organization_write_access(
+    context = _require_organization_write_access(
         request,
         organization_id,
     )
@@ -248,7 +232,7 @@ async def create_onboarding(
     principal = get_request_principal(request) or {}
 
     _audit_log_repository.create_log(
-        user_id=principal.get("id"),
+        user_id=context.user_id,
         user_email=principal.get("email"),
         user_name=principal.get("name"),
         organization_id=organization_id,
@@ -345,7 +329,7 @@ async def update_onboarding(
     organization_id: str,
     request: Request,
 ):
-    _require_organization_write_access(
+    context = _require_organization_write_access(
         request,
         organization_id,
     )
@@ -418,7 +402,7 @@ async def update_onboarding(
     principal = get_request_principal(request) or {}
 
     _audit_log_repository.create_log(
-        user_id=principal.get("id"),
+        user_id=context.user_id,
         user_email=principal.get("email"),
         user_name=principal.get("name"),
         organization_id=organization_id,

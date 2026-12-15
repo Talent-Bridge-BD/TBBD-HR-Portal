@@ -70,6 +70,7 @@ export default function Sidebar({ activePage, onNavigate, auth }) {
   ])
 
   const canAccessEmployerPortal = hasAnyRole(auth, [
+    'Employer',
     'Employer Manager',
     'HR Manager',
     'Administrator',

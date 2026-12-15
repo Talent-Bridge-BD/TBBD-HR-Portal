@@ -12,7 +12,8 @@ function isAdministrator(auth) {
 function isOrganizationScopedRole(auth) {
   return (
     auth?.roles?.includes('HR Manager') ||
-    auth?.roles?.includes('Employer Manager')
+    auth?.roles?.includes('Employer Manager') ||
+    auth?.roles?.includes('Employer')
   )
 }
 
@@ -84,10 +85,6 @@ export function OrganizationProvider({ auth, children }) {
 
           const data = await response.json()
 
-          console.log("ORG MATCH DEBUG", {
-          organizationIds,
-          apiOrganizations: data?.organizations,
-         })
 
           const organizations = (data?.organizations || []).filter(
             (organization) =>
@@ -98,15 +95,9 @@ export function OrganizationProvider({ auth, children }) {
               ),
           )
 
-           console.log("ORG FILTER RESULT", organizations)
 
           if (mounted) {
 
-          console.log("ORG DEBUG", {
-           auth,
-            organizationIds,
-            organizations,
-       })
 
           setAvailableOrganizations(organizations)
           }

@@ -1,15 +1,22 @@
 from datetime import datetime
+import hashlib
+import json
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from repositories.application import SqlApplicationRepository
 from repositories.audit_logs import AuditLogRepository
 from repositories.organization import SqlOrganizationRepository
-from repositories.ticketing import SqlTicketingRepository
+from repositories.ticketing import (
+    IdempotencyConflictError,
+    SqlTicketingRepository,
+)
 from services.authorization import build_authorization_context, is_global_administrator
 from services.local_auth import get_request_principal
+from repositories.external_identity import SqlExternalIdentityMappingRepository
+from services.identity_resolution import resolve_application_user_id
 from services.ticketing import TicketingService
 
 
@@ -22,6 +29,9 @@ _repository = SqlTicketingRepository()
 _service = TicketingService(_repository)
 _application_repository = SqlApplicationRepository()
 _organization_repository = SqlOrganizationRepository()
+_identity_mapping_repository = SqlExternalIdentityMappingRepository(
+    _organization_repository._connection
+)
 _audit_log_repository = AuditLogRepository()
 
 
@@ -44,54 +54,31 @@ def _claim_values(claims, claim_type: str) -> set[str]:
 
 def _get_authorization_context(request: Request):
     principal = get_request_principal(request)
-
     if not principal:
         raise HTTPException(
             status_code=401,
             detail="Authenticated user identity is required",
         )
 
-    principal_id = principal.get("id")
-
-    if not principal_id:
-        raise HTTPException(
-            status_code=401,
-            detail="Authenticated user identity is required",
-        )
-
+    user_id = resolve_application_user_id(
+        principal,
+        _identity_mapping_repository,
+    )
     claims = principal.get("claims", [])
     group_ids = _claim_values(claims, "groups")
     token_roles = _claim_values(claims, "roles")
-
     roles = set(token_roles)
 
     if "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1" in group_ids:
         roles.add("Employer Manager")
-
     if "9a977cf0-7c9f-4024-9415-357a8a4292bc" in group_ids:
         roles.add("HR Manager")
-
     if "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66" in group_ids:
         roles.add("Administrator")
 
-    allowed_roles = {
-        "Employer Manager",
-        "HR Manager",
-        "Administrator",
-    }
-
-    if not roles.intersection(allowed_roles):
-        raise HTTPException(
-            status_code=403,
-            detail="Recruitment management role is required",
-        )
-
-    memberships = _organization_repository.get_active_memberships(
-        principal_id,
-    )
-
+    memberships = _organization_repository.get_active_memberships(user_id)
     return build_authorization_context(
-        user_id=principal_id,
+        user_id=user_id,
         roles=roles,
         memberships=memberships,
     )
@@ -177,8 +164,62 @@ def list_ticketing(
 def create_ticketing(
     request: TicketingCreateRequest,
     http_request: Request,
+    idempotency_key: Optional[str] = Header(
+        default=None,
+        alias="Idempotency-Key",
+    ),
 ):
-    _require_application_access(http_request, request.application_id)
+    context, _ = _require_application_access(
+        http_request,
+        request.application_id,
+    )
+    principal = get_request_principal(http_request) or {}
+
+    if idempotency_key is not None:
+        idempotency_key = idempotency_key.strip()
+
+        if not idempotency_key or len(idempotency_key) > 128:
+            raise HTTPException(
+                status_code=400,
+                detail="Idempotency-Key must contain 1 to 128 characters",
+            )
+
+        principal = get_request_principal(http_request) or {}
+        user_id = context.user_id
+
+        canonical_payload = json.dumps(
+            request.model_dump(),
+            sort_keys=True,
+            separators=(",", ":"),
+            default=lambda value: (
+                value.isoformat()
+                if isinstance(value, datetime)
+                else str(value)
+            ),
+        )
+        request_hash = hashlib.sha256(
+            canonical_payload.encode("utf-8")
+        ).hexdigest()
+
+        try:
+            return _service.create_idempotent(
+                user_id=user_id,
+                user_email=principal.get("email"),
+                user_name=principal.get("name"),
+                idempotency_key=idempotency_key,
+                request_hash=request_hash,
+                **request.model_dump(),
+            )
+        except IdempotencyConflictError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail=str(exc),
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=str(exc),
+            )
 
     try:
         ticketing = _service.create(
@@ -192,11 +233,8 @@ def create_ticketing(
             departure_datetime=request.departure_datetime,
             arrival_datetime=request.arrival_datetime,
         )
-
-        principal = get_request_principal(http_request) or {}
-
         _audit_log_repository.create_log(
-            user_id=principal.get("id"),
+            user_id=context.user_id,
             user_email=principal.get("email"),
             user_name=principal.get("name"),
             organization_id=None,
@@ -209,7 +247,6 @@ def create_ticketing(
                 "application_id": str(request.application_id),
             },
         )
-
         return ticketing
     except Exception as exc:
         raise HTTPException(
@@ -251,7 +288,17 @@ def update_ticketing(
             detail="Ticketing record not found",
         )
 
-    _require_application_access(http_request, ticketing.application_id)
+    context, _ = _require_application_access(
+        http_request,
+        ticketing.application_id,
+    )
+    if not context.roles.intersection(
+        {"Employer Manager", "HR Manager", "Administrator"}
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Ticketing update role is required",
+        )
 
     try:
         updated = _service.update(
@@ -269,24 +316,46 @@ def update_ticketing(
             notes=request.notes,
         )
 
-        principal = get_request_principal(http_request) or {}
-
-        _audit_log_repository.create_log(
-            user_id=principal.get("id"),
-            user_email=principal.get("email"),
-            user_name=principal.get("name"),
-            organization_id=None,
-            event_type="ticketing",
-            action="update",
-            entity_type="ticketing",
-            entity_id=str(ticketing_id),
-            status="success",
-            details={
-                "application_id": str(ticketing.application_id),
-                "previous_status": getattr(ticketing, "status", None),
-                "new_status": request.status,
-            },
+        tracked_fields = (
+            "airline_name",
+            "flight_number",
+            "booking_reference",
+            "ticket_number",
+            "departure_airport",
+            "arrival_airport",
+            "departure_datetime",
+            "arrival_datetime",
+            "status",
+            "ticket_document_reference",
+            "notes",
         )
+
+        changed_fields = [
+            field
+            for field in tracked_fields
+            if getattr(ticketing, field, None)
+            != getattr(updated, field, None)
+        ]
+
+        if changed_fields:
+            principal = get_request_principal(http_request) or {}
+            _audit_log_repository.create_log(
+                user_id=context.user_id,
+                user_email=principal.get("email"),
+                user_name=principal.get("name"),
+                organization_id=None,
+                event_type="ticketing",
+                action="update",
+                entity_type="ticketing",
+                entity_id=str(ticketing_id),
+                status="success",
+                details={
+                    "application_id": str(ticketing.application_id),
+                    "previous_status": getattr(ticketing, "status", None),
+                    "new_status": getattr(updated, "status", None),
+                    "changed_fields": changed_fields,
+                },
+            )
 
         return updated
     except ValueError as exc:

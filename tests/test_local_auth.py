@@ -289,3 +289,94 @@ def test_external_employer_manager_group_validator():
     }) is False
 
     assert local_auth.has_external_employer_manager_group(None) is False
+
+
+def test_easy_auth_normalizes_employer_external_id_claims():
+    principal_data = {
+        "claims": [
+            {
+                "typ": "http://schemas.microsoft.com/identity/claims/tenantid",
+                "val": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+            },
+            {
+                "typ": "http://schemas.microsoft.com/identity/claims/objectidentifier",
+                "val": "external-employer-object-001",
+            },
+            {
+                "typ": "aud",
+                "val": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+            },
+            {
+                "typ": "groups",
+                "val": local_auth.TBBD_EXTERNAL_EMPLOYER_MANAGERS_GROUP_ID,
+            },
+        ]
+    }
+    encoded = base64.b64encode(
+        json.dumps(principal_data).encode("utf-8")
+    ).decode("ascii")
+
+    result = local_auth._get_easy_auth_principal(
+        make_request({
+            "X-MS-CLIENT-PRINCIPAL-ID": "external-employer-object-001",
+            "X-MS-CLIENT-PRINCIPAL": encoded,
+        })
+    )
+
+    assert result["tenant_id"] == local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID
+    assert result["object_id"] == "external-employer-object-001"
+    assert result["audiences"] == [
+        local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID
+    ]
+    assert local_auth.is_employer_external_principal(result) is True
+    assert local_auth.has_external_employer_manager_group(result) is True
+
+
+def test_employer_external_principal_accepts_valid_standard_claims():
+    principal = {
+        "tenant_id": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        "object_id": "external-employer-object-002",
+        "audiences": [local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID],
+    }
+
+    assert local_auth.is_employer_external_principal(principal) is True
+
+
+def test_employer_external_principal_rejects_wrong_tenant():
+    principal = {
+        "tenant_id": local_auth.TBBD_TENANT_ID,
+        "object_id": "external-employer-object-003",
+        "audiences": [local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID],
+    }
+
+    assert local_auth.is_employer_external_principal(principal) is False
+
+
+def test_employer_external_principal_rejects_wrong_audience():
+    principal = {
+        "tenant_id": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        "object_id": "external-employer-object-004",
+        "audiences": [local_auth.TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID],
+    }
+
+    assert local_auth.is_employer_external_principal(principal) is False
+
+
+def test_employer_external_principal_rejects_missing_object_id():
+    principal = {
+        "tenant_id": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        "object_id": None,
+        "audiences": [local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID],
+    }
+
+    assert local_auth.is_employer_external_principal(principal) is False
+
+
+def test_employer_external_principal_rejects_missing_audience():
+    principal = {
+        "tenant_id": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        "object_id": "external-employer-object-005",
+        "audiences": [],
+    }
+
+    assert local_auth.is_employer_external_principal(principal) is False

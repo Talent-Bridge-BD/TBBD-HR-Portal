@@ -14,13 +14,19 @@ class EmployerDashboardService:
         self,
         context: AuthorizationContext,
         employer_name: str,
-        organization_id: str,
+        organization_id: str | None,
     ):
         if not has_any_role(
             context,
-            {"Employer Manager", "HR Manager", "Administrator"},
+            {"Employer", "Employer Manager", "HR Manager", "Administrator"},
         ):
             raise PermissionError("Required employer portal role")
+
+        if context.is_global_administrator:
+            return self.repository.get_global_dashboard(
+                context=context,
+                employer_name=employer_name,
+            )
 
         organization_id = str(organization_id or "").strip()
         if not organization_id:

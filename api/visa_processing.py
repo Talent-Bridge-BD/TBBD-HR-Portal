@@ -12,6 +12,10 @@ from services.authorization import (
     build_authorization_context,
     is_global_administrator,
 )
+from repositories.external_identity import (
+    SqlExternalIdentityMappingRepository,
+)
+from services.identity_resolution import resolve_application_user_id
 from services.local_auth import get_request_principal
 from services.visa_processing import VisaProcessingService
 
@@ -28,6 +32,9 @@ _visa_processing_service = VisaProcessingService(
 
 _application_repository = SqlApplicationRepository()
 _organization_repository = SqlOrganizationRepository()
+_identity_mapping_repository = SqlExternalIdentityMappingRepository(
+    _organization_repository._connection,
+)
 _audit_log_repository = AuditLogRepository()
 
 
@@ -94,16 +101,12 @@ def _get_authorization_context(
             detail="Authenticated user identity is required",
         )
 
-    principal_id = principal.get("id")
-
-    if not principal_id:
-        raise HTTPException(
-            status_code=401,
-            detail="Authenticated user identity is required",
-        )
+    user_id = resolve_application_user_id(
+        principal,
+        _identity_mapping_repository,
+    )
 
     claims = principal.get("claims", [])
-
     group_ids = _claim_values(claims, "groups")
     token_roles = _claim_values(claims, "roles")
 
@@ -118,24 +121,12 @@ def _get_authorization_context(
     if ADMINISTRATOR_GROUP_ID in group_ids:
         roles.add("Administrator")
 
-    allowed_roles = {
-        "Employer Manager",
-        "HR Manager",
-        "Administrator",
-    }
-
-    if not roles.intersection(allowed_roles):
-        raise HTTPException(
-            status_code=403,
-            detail="Recruitment management role is required",
-        )
-
     memberships = _organization_repository.get_active_memberships(
-        principal_id,
+        user_id,
     )
 
     return build_authorization_context(
-        user_id=principal_id,
+        user_id=user_id,
         roles=roles,
         memberships=memberships,
     )
@@ -147,10 +138,24 @@ def _require_organization_access(
 ):
     context = _get_authorization_context(request)
 
-    if is_global_administrator(context):
-        return context
+    allowed_roles = {
+        "Employer Manager",
+        "HR Manager",
+        "Administrator",
+    }
 
-    if organization_id not in context.organization_ids:
+    if not is_global_administrator(context) and not (
+        context.roles.intersection(allowed_roles)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Recruitment management role is required",
+        )
+
+    if (
+        not is_global_administrator(context)
+        and organization_id not in context.organization_ids
+    ):
         raise HTTPException(
             status_code=403,
             detail="User is not authorized for this organization",
@@ -165,7 +170,7 @@ async def create_visa_processing(
     organization_id: str,
     request: Request,
 ):
-    _require_organization_access(
+    context = _require_organization_access(
         request,
         organization_id,
     )
@@ -205,7 +210,7 @@ async def create_visa_processing(
     principal = get_request_principal(request) or {}
 
     _audit_log_repository.create_log(
-        user_id=principal.get("id"),
+        user_id=context.user_id,
         user_email=principal.get("email"),
         user_name=principal.get("name"),
         organization_id=organization_id,
@@ -231,7 +236,7 @@ async def list_visa_processings(
     organization_id: str,
     request: Request,
 ):
-    _require_organization_access(
+    context = _require_organization_access(
         request,
         organization_id,
     )
@@ -266,7 +271,7 @@ async def get_visa_processing(
     organization_id: str,
     request: Request,
 ):
-    _require_organization_access(
+    context = _require_organization_access(
         request,
         organization_id,
     )
@@ -305,7 +310,7 @@ async def update_visa_processing(
     organization_id: str,
     request: Request,
 ):
-    _require_organization_access(
+    context = _require_organization_access(
         request,
         organization_id,
     )
@@ -345,7 +350,7 @@ async def update_visa_processing(
     principal = get_request_principal(request) or {}
 
     _audit_log_repository.create_log(
-        user_id=principal.get("id"),
+        user_id=context.user_id,
         user_email=principal.get("email"),
         user_name=principal.get("name"),
         organization_id=organization_id,

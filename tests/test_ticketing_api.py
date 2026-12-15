@@ -265,3 +265,148 @@ def test_update_ticketing_not_found(client):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Ticketing record not found"
+
+def test_update_ticketing_unchanged_does_not_create_audit_log(client):
+    ticket = sample_ticketing()
+
+    ticketing_api._repository.get.return_value = ticket
+    ticketing_api._repository.update.return_value = ticket
+
+    response = client.put(
+        "/api/ticketing/ticket-001",
+        json={
+            "airline_name": "Qatar Airways",
+            "flight_number": "QR641",
+            "booking_reference": "ABC123",
+            "ticket_number": "1571234567890",
+            "departure_airport": "DAC",
+            "arrival_airport": "DOH",
+            "departure_datetime": "2026-10-01T10:30:00",
+            "arrival_datetime": "2026-10-01T13:45:00",
+            "status": "Issued",
+            "ticket_document_reference": "tickets/QR641.pdf",
+            "notes": "Confirmed travel itinerary",
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    ticketing_api._audit_log_repository.create_log.assert_not_called()
+
+
+def test_update_ticketing_changed_creates_one_audit_log(client):
+    ticket = sample_ticketing()
+    updated_ticket = sample_ticketing()
+    updated_ticket.status = "Completed"
+
+    ticketing_api._repository.get.return_value = ticket
+    ticketing_api._repository.update.return_value = updated_ticket
+
+    response = client.put(
+        "/api/ticketing/ticket-001",
+        json={
+            "airline_name": "Qatar Airways",
+            "flight_number": "QR641",
+            "booking_reference": "ABC123",
+            "ticket_number": "1571234567890",
+            "departure_airport": "DAC",
+            "arrival_airport": "DOH",
+            "departure_datetime": "2026-10-01T10:30:00",
+            "arrival_datetime": "2026-10-01T13:45:00",
+            "status": "Completed",
+            "ticket_document_reference": "tickets/QR641.pdf",
+            "notes": "Confirmed travel itinerary",
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    ticketing_api._audit_log_repository.create_log.assert_called_once()
+
+    audit_details = (
+        ticketing_api._audit_log_repository.create_log.call_args.kwargs["details"]
+    )
+
+    assert audit_details["previous_status"] == "Issued"
+    assert audit_details["new_status"] == "Completed"
+    assert audit_details["changed_fields"] == ["status"]
+
+def _ticketing_create_payload():
+    return {
+        "application_id": "application-001",
+        "airline_name": "Qatar Airways",
+        "flight_number": "QR641",
+        "booking_reference": "ABC123",
+        "ticket_number": "1571234567890",
+        "departure_airport": "DAC",
+        "arrival_airport": "DOH",
+        "departure_datetime": "2026-10-01T10:30:00",
+        "arrival_datetime": "2026-10-01T13:45:00",
+    }
+
+
+def test_create_ticketing_with_idempotency_key_uses_atomic_repository_path(client):
+    ticket = sample_ticketing()
+    ticketing_api._repository.create_idempotent.return_value = ticket
+
+    response = client.post(
+        "/api/ticketing",
+        json=_ticketing_create_payload(),
+        headers={
+            **auth_headers(),
+            "Idempotency-Key": "ticket-create-operation-001",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == "ticket-001"
+
+    ticketing_api._repository.create_idempotent.assert_called_once()
+    call_kwargs = (
+        ticketing_api._repository.create_idempotent.call_args.kwargs
+    )
+
+    assert call_kwargs["user_id"] == "user-001"
+    assert call_kwargs["idempotency_key"] == "ticket-create-operation-001"
+    assert len(call_kwargs["request_hash"]) == 64
+    assert call_kwargs["application_id"] == "application-001"
+
+    # The repository writes the audit event in its own transaction.
+    ticketing_api._audit_log_repository.create_log.assert_not_called()
+
+
+def test_create_ticketing_idempotency_conflict_returns_409(client):
+    ticketing_api._repository.create_idempotent.side_effect = (
+        ticketing_api.IdempotencyConflictError(
+            "Idempotency-Key was already used with a different request."
+        )
+    )
+
+    response = client.post(
+        "/api/ticketing",
+        json=_ticketing_create_payload(),
+        headers={
+            **auth_headers(),
+            "Idempotency-Key": "ticket-create-operation-002",
+        },
+    )
+
+    assert response.status_code == 409
+    assert "different request" in response.json()["detail"]
+    ticketing_api._audit_log_repository.create_log.assert_not_called()
+
+
+def test_create_ticketing_rejects_blank_idempotency_key(client):
+    response = client.post(
+        "/api/ticketing",
+        json=_ticketing_create_payload(),
+        headers={
+            **auth_headers(),
+            "Idempotency-Key": "   ",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "Idempotency-Key" in response.json()["detail"]
+    ticketing_api._repository.create_idempotent.assert_not_called()
+    ticketing_api._repository.create.assert_not_called()

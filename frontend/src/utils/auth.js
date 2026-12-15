@@ -102,15 +102,13 @@ export async function getAccessToken(account = msalInstance.getActiveAccount()) 
 
 
 export async function getCurrentUser() {
-  let response
   const candidateMode = isCandidateMode()
   const account = msalInstance.getActiveAccount()
 
-  if (candidateMode || !account) {
-    response = await fetch('/api/me', { credentials: 'include' })
-  } else {
-    response = await authenticatedFetch('/api/me')
-  }
+  const response =
+    candidateMode || !account
+      ? await fetch('/api/me', { credentials: 'include' })
+      : await authenticatedFetch('/api/me')
 
   if (response.status === 401) {
     return {

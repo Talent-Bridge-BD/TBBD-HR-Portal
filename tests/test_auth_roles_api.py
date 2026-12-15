@@ -158,6 +158,62 @@ def test_external_id_candidate_receives_role_only_when_approved(monkeypatch):
     assert "Employee" not in data["roles"]
 
 
+def test_api_me_keeps_candidate_principal_id_when_email_is_ambiguous(
+    monkeypatch,
+):
+    principal_id = "duplicate-email-candidate-id"
+    principal = {
+        "id": principal_id,
+        "email": "duplicate-candidate@example.test",
+        "name": "Duplicate Email Candidate",
+        "tenant_id": CANDIDATE_TENANT_ID,
+        "audiences": [CANDIDATE_CLIENT_ID],
+        "claims": [
+            {"typ": "tid", "val": CANDIDATE_TENANT_ID},
+        ],
+    }
+
+    roles = InMemoryApplicationRoleRepository()
+    roles.grant_role(
+        principal_id,
+        "Candidate",
+        assigned_by="test-admin",
+    )
+
+    def ambiguous_email_lookup(email):
+        raise ValueError("Multiple user profiles match this email.")
+
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: principal,
+    )
+    monkeypatch.setattr(
+        main._user_profile_repository,
+        "get_by_email",
+        ambiguous_email_lookup,
+    )
+    monkeypatch.setattr(
+        candidate_api,
+        "_application_role_repository",
+        roles,
+    )
+    monkeypatch.setattr(
+        main._organization_repository,
+        "get_active_memberships",
+        lambda user_id: [],
+    )
+
+    response = client.get("/api/me")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["authenticated"] is True
+    assert data["user"]["id"] == principal_id
+    assert "Candidate" in data["roles"]
+    assert "Employee" not in data["roles"]
+
+
 def test_external_id_candidate_with_role_receives_role_while_pending(monkeypatch):
     response = get_me_with_principal(
         monkeypatch,
@@ -301,14 +357,8 @@ def test_employer_external_identity_uses_mapping_across_main_routes(monkeypatch)
         "id": external_object_id,
         "object_id": external_object_id,
         "tenant_id": local_auth.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
-        "email": "employer.manager@loyaltrademanagement.com",
-        "name": "Employer Manager",
-        "claims": [
-            {
-                "typ": "groups",
-                "val": "2f2e6a59-1e61-4467-8642-3a76cf8aa8d1",
-            },
-        ],
+        "email": "employer.representative@example.com",
+        "name": "Employer Representative",
     }
 
     class FakeMappingRepository:
@@ -328,7 +378,7 @@ def test_employer_external_identity_uses_mapping_across_main_routes(monkeypatch)
     membership = SimpleNamespace(
         user_id=canonical_user_id,
         organization_id=organization_id,
-        role="Employer Manager",
+        role="Employer",
         status="active",
     )
     organization = SimpleNamespace(
@@ -376,7 +426,7 @@ def test_employer_external_identity_uses_mapping_across_main_routes(monkeypatch)
     me = client.get("/api/me")
     assert me.status_code == 200, me.text
     assert me.json()["user"]["id"] == canonical_user_id
-    assert "Employer Manager" in me.json()["roles"]
+    assert "Employer" in me.json()["roles"]
     assert organization_id in me.json()["organization_ids"]
 
     organizations = client.get("/api/organizations")

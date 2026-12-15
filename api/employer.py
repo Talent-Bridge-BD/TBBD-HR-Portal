@@ -12,7 +12,6 @@ from services.local_auth import (
     TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
     get_request_principal,
     is_employer_external_principal,
-    has_external_employer_manager_group,
 )
 from services.employer_dashboard import EmployerDashboardService
 
@@ -111,11 +110,6 @@ async def get_employer_dashboard(
                 detail="Employer External ID application audience is invalid",
             )
 
-        if not has_external_employer_manager_group(principal):
-            raise HTTPException(
-                status_code=403,
-                detail="External Employer Manager group membership is required",
-            )
 
         external_object_id = str(principal.get("object_id") or "").strip()
         if not external_object_id:
@@ -153,17 +147,24 @@ async def get_employer_dashboard(
         memberships = _organization_repository.get_active_memberships(
             application_user_id
         )
-        if not any(
-            str(membership.role).strip().lower() == "employer manager"
-            and str(membership.status).strip().lower() == "active"
+        employer_memberships = [
+            membership
             for membership in memberships
-        ):
+            if str(getattr(membership, "role", "")).strip().lower()
+            in {"employer", "employer manager", "employer.manager"}
+            and str(getattr(membership, "status", "")).strip().lower()
+            == "active"
+        ]
+        if not employer_memberships:
             raise HTTPException(
                 status_code=403,
-                detail="An active Employer Manager organization membership is required",
+                detail="An active Employer organization membership is required",
             )
+        # External identity token claims do not grant application roles.
+        # The canonical account's active organization memberships are authoritative.
+        memberships = employer_memberships
         principal_id = application_user_id
-        roles = {"Employer Manager"}
+        roles = set()
     else:
         memberships = _organization_repository.get_active_memberships(
             principal_id
@@ -177,29 +178,32 @@ async def get_employer_dashboard(
 
     if not has_any_role(
         context,
-        {"Employer Manager", "HR Manager", "Administrator"},
+        {"Employer", "Employer Manager", "HR Manager", "Administrator"},
     ):
         raise HTTPException(
             status_code=403,
             detail="Required employer portal role",
         )
 
-    selected_organization_id = str(organization_id or "").strip()
-    if not selected_organization_id:
-        raise HTTPException(
-            status_code=400,
-            detail="A selected organization is required",
-        )
+    if context.is_global_administrator:
+        selected_organization_id = None
+    else:
+        selected_organization_id = str(organization_id or "").strip()
+        if not selected_organization_id:
+            raise HTTPException(
+                status_code=400,
+                detail="A selected organization is required",
+            )
 
-    active_organizations = _organization_repository.list_active_organizations()
-    if not any(
-        str(getattr(organization, "id", "")) == selected_organization_id
-        for organization in active_organizations
-    ):
-        raise HTTPException(
-            status_code=404,
-            detail="Selected organization was not found or is inactive",
-        )
+        active_organizations = _organization_repository.list_active_organizations()
+        if not any(
+            str(getattr(organization, "id", "")) == selected_organization_id
+            for organization in active_organizations
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Selected organization was not found or is inactive",
+            )
 
     try:
         dashboard = _service.get_dashboard(

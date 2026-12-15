@@ -343,7 +343,7 @@ def _prepare_admin_activation_test(monkeypatch, *, status="Approved", fail_email
                 id="membership-test-id",
                 organization_id=kwargs["organization_id"],
                 user_id=kwargs["user_id"],
-                role=kwargs.get("role", "Employer Manager"),
+                role=kwargs.get("role", "Employer"),
                 status=kwargs["status"],
             )
 
@@ -463,7 +463,7 @@ def test_admin_activation_refuses_pending_request(monkeypatch):
     assert captured["emails"] == []
 
 
-def test_admin_activation_creates_employer_manager_and_sends_email(monkeypatch):
+def test_admin_activation_creates_employer_and_sends_email(monkeypatch):
     captured = _prepare_admin_activation_test(monkeypatch)
 
     response = TestClient(app).post(
@@ -478,12 +478,12 @@ def test_admin_activation_creates_employer_manager_and_sends_email(monkeypatch):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["membership_status"] == "ACTIVE"
-    assert body["role"] == "Employer Manager"
+    assert body["role"] == "Employer"
     assert body["notification_status"] == "SENT"
     assert captured["memberships"] == [{
         "organization_id": "org-activation-test",
         "user_id": "verified-entra-object-id",
-        "role": "Employer Manager",
+        "role": "Employer",
     }]
     assert len(captured["profiles"]) == 1
     profile = captured["profiles"][0]
@@ -517,7 +517,7 @@ def test_admin_activation_keeps_membership_when_email_fails(monkeypatch):
     assert body["membership_status"] == "ACTIVE"
     assert body["notification_status"] == "FAILED"
     assert len(captured["memberships"]) == 1
-    assert captured["memberships"][0]["role"] == "Employer Manager"
+    assert captured["memberships"][0]["role"] == "Employer"
     assert (
         "update", "activation-delivery-test", "FAILED",
         "Email send failed (RuntimeError)."
@@ -535,7 +535,7 @@ def test_admin_activation_links_existing_employer_account_without_creating_membe
         id="existing-membership-id",
         user_id="canonical-existing-user",
         organization_id="org-activation-test",
-        role="Employer Manager",
+        role="Employer",
         status="active",
     )
     monkeypatch.setattr(
@@ -586,7 +586,7 @@ def test_admin_activation_reports_audit_failure_without_rolling_back_identity_ma
         id="existing-membership-id",
         user_id="canonical-existing-user",
         organization_id="org-activation-test",
-        role="Employer Manager",
+        role="Employer",
         status="active",
     )
 
@@ -655,19 +655,33 @@ def test_admin_activation_reports_audit_failure_without_rolling_back_identity_ma
     assert "audit logging failed" in body["message"].lower()
 
 
-def test_admin_activation_refuses_link_without_active_employer_manager_membership(monkeypatch):
+def test_admin_activation_refuses_link_without_active_employer_membership(monkeypatch):
+
+    from types import SimpleNamespace
     import api.employer_access_requests as api
-    _prepare_admin_activation_test(monkeypatch)
+
+    activation = _prepare_admin_activation_test(monkeypatch)
+    activation["existing_members"].append(SimpleNamespace(
+        id="manager-membership-id",
+        user_id="canonical-existing-user",
+        organization_id="org-activation-test",
+        role="Employer Manager",
+        status="active",
+    ))
+
     captured = []
 
     class FakeMappingRepository:
         def get_mapping(self, **kwargs):
             return None
+
         def create_active_mapping(self, **kwargs):
             captured.append(kwargs)
             return {"id": "unexpected"}
 
-    monkeypatch.setattr(api, "_identity_mapping_repository", FakeMappingRepository())
+    monkeypatch.setattr(
+        api, "_identity_mapping_repository", FakeMappingRepository()
+    )
     response = TestClient(app).post(
         f"{BASE}/request-activation-test/activate",
         json={
@@ -679,6 +693,7 @@ def test_admin_activation_refuses_link_without_active_employer_manager_membershi
     )
     assert response.status_code == 409
     assert captured == []
+
 
 
 def test_admin_activation_reports_delivery_log_update_failure(monkeypatch):
@@ -801,7 +816,7 @@ def test_admin_activation_reuses_existing_profile_and_reactivates_membership(mon
         id="inactive-membership-id",
         organization_id="org-activation-test",
         user_id=profile.user_id,
-        role="Employer Manager",
+        role="Employer",
         status="inactive",
     ))
 
@@ -821,7 +836,7 @@ def test_admin_activation_reuses_existing_profile_and_reactivates_membership(mon
         "organization_id": "org-activation-test",
         "user_id": profile.user_id,
         "status": "active",
-        "role": "Employer Manager",
+        "role": "Employer",
     }]
     assert len(captured["mappings"]) == 1
     assert captured["mappings"][0]["application_user_id"] == profile.user_id
@@ -842,8 +857,42 @@ def test_admin_activation_refuses_existing_active_membership(monkeypatch):
         id="active-membership-id",
         organization_id="org-activation-test",
         user_id=profile.user_id,
-        role="Employer Manager",
+        role="Employer",
         status="active",
+    ))
+
+    response = TestClient(app).post(
+        f"{BASE}/request-activation-test/activate",
+        json={
+            "organization_id": "org-activation-test",
+            "entra_object_id": "verified-entra-object-id",
+            "identity_verified": True,
+        },
+    )
+
+    assert response.status_code == 409, response.text
+    assert captured["membership_updates"] == []
+    assert captured["mappings"] == []
+
+
+def test_admin_activation_refuses_inactive_employer_manager_membership(monkeypatch):
+
+    from types import SimpleNamespace
+
+    captured = _prepare_admin_activation_test(monkeypatch)
+    profile = SimpleNamespace(
+        user_id="verified-entra-object-id",
+        full_name="Existing Representative",
+        primary_email="employer@example.com",
+        phone="",
+    )
+    captured["profile_repository"].profiles[profile.user_id] = profile
+    captured["existing_members"].append(SimpleNamespace(
+        id="inactive-manager-membership-id",
+        organization_id="org-activation-test",
+        user_id=profile.user_id,
+        role="Employer Manager",
+        status="inactive",
     ))
 
     response = TestClient(app).post(
@@ -913,7 +962,7 @@ def test_admin_activation_compensates_when_mapping_creation_fails(monkeypatch):
         "organization_id": "org-activation-test",
         "user_id": "verified-entra-object-id",
         "status": "inactive",
-        "role": "Employer Manager",
+        "role": "Employer",
     }]
     assert captured["mappings"] == []
 

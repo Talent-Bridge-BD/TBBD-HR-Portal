@@ -548,3 +548,186 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
         {"manager-org", "manager-alias-org"}
     )
     assert captured["organization_id"] == "manager-org"
+
+
+def test_external_employer_standard_membership_can_access_dashboard(monkeypatch):
+    from types import SimpleNamespace
+
+    dashboard = EmployerDashboard(
+        employer_name="Standard Employer",
+        organization_name="Employer Organization",
+        stats=EmployerDashboardStats(2, 4, 8, 1),
+        pipeline=EmployerPipeline(4, 2, 1, 0, 0, 0, 0, 0, 0, 0),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_service",
+        EmployerDashboardService(InMemoryEmployerDashboardRepository(dashboard)),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_identity_mapping_repository",
+        type("FakeMappingRepository", (), {
+            "get_mapping": lambda self, **kwargs: {
+                "application_user_id": "canonical-employer-user",
+                "status": "Active",
+            }
+        })(),
+    )
+    membership_lookups = []
+
+    def get_memberships(self, user_id):
+        membership_lookups.append(user_id)
+        return [
+            SimpleNamespace(
+                user_id=user_id,
+                organization_id="employer-org",
+                role="Employer",
+                status="active",
+            )
+        ]
+
+    monkeypatch.setattr(
+        employer_api,
+        "_organization_repository",
+        type("FakeOrganizationRepository", (), {
+            "get_active_memberships": get_memberships,
+            "list_active_organizations": lambda self: [
+                SimpleNamespace(id="employer-org", name="Employer Organization")
+            ],
+        })(),
+    )
+
+    external_object_id = "standard-employer-external-object-id"
+    encoded = make_principal(
+        external_object_id,
+        "Standard Employer",
+        tenant_id=employer_api.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        audience=TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+        object_id=external_object_id,
+    )
+    response = TestClient(app).get(
+        "/api/employer/dashboard?organization_id=employer-org",
+        headers={
+            "X-MS-CLIENT-PRINCIPAL-ID": external_object_id,
+            "X-MS-CLIENT-PRINCIPAL": encoded,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["employer_name"] == "Standard Employer"
+    assert membership_lookups == ["canonical-employer-user"]
+
+
+def test_external_employer_inactive_membership_cannot_access_dashboard(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        employer_api,
+        "_identity_mapping_repository",
+        type("FakeMappingRepository", (), {
+            "get_mapping": lambda self, **kwargs: {
+                "application_user_id": "canonical-inactive-employer",
+                "status": "Active",
+            }
+        })(),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_organization_repository",
+        type("FakeOrganizationRepository", (), {
+            "get_active_memberships": lambda self, user_id: [
+                SimpleNamespace(
+                    user_id=user_id,
+                    organization_id="employer-org",
+                    role="Employer",
+                    status="inactive",
+                )
+            ],
+            "list_active_organizations": lambda self: [
+                SimpleNamespace(id="employer-org")
+            ],
+        })(),
+    )
+
+    external_object_id = "inactive-employer-external-object-id"
+    encoded = make_principal(
+        external_object_id,
+        "Inactive Employer",
+        tenant_id=employer_api.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        audience=TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+        object_id=external_object_id,
+    )
+    response = TestClient(app).get(
+        "/api/employer/dashboard?organization_id=employer-org",
+        headers={
+            "X-MS-CLIENT-PRINCIPAL-ID": external_object_id,
+            "X-MS-CLIENT-PRINCIPAL": encoded,
+        },
+    )
+
+    assert response.status_code == 403
+
+
+def test_external_employer_cannot_access_another_organization_dashboard(monkeypatch):
+    from types import SimpleNamespace
+
+    dashboard = EmployerDashboard(
+        employer_name="Other Organization",
+        organization_name="Other Organization",
+        stats=EmployerDashboardStats(1, 1, 1, 1),
+        pipeline=EmployerPipeline(1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_service",
+        EmployerDashboardService(InMemoryEmployerDashboardRepository(dashboard)),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_identity_mapping_repository",
+        type("FakeMappingRepository", (), {
+            "get_mapping": lambda self, **kwargs: {
+                "application_user_id": "canonical-scoped-employer",
+                "status": "Active",
+            }
+        })(),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_organization_repository",
+        type("FakeOrganizationRepository", (), {
+            "get_active_memberships": lambda self, user_id: [
+                SimpleNamespace(
+                    user_id=user_id,
+                    organization_id="employer-org-one",
+                    role="Employer",
+                    status="active",
+                )
+            ],
+            # The target organization exists and is active, but is not
+            # in this user's membership scope.
+            "list_active_organizations": lambda self: [
+                SimpleNamespace(id="employer-org-one"),
+                SimpleNamespace(id="employer-org-two"),
+            ],
+        })(),
+    )
+
+    external_object_id = "scoped-employer-external-object-id"
+    encoded = make_principal(
+        external_object_id,
+        "Scoped Employer",
+        tenant_id=employer_api.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        audience=TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+        object_id=external_object_id,
+    )
+    response = TestClient(app).get(
+        "/api/employer/dashboard?organization_id=employer-org-two",
+        headers={
+            "X-MS-CLIENT-PRINCIPAL-ID": external_object_id,
+            "X-MS-CLIENT-PRINCIPAL": encoded,
+        },
+    )
+
+    assert response.status_code == 403

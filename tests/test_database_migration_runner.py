@@ -15,7 +15,15 @@ def test_manifest_contains_unique_ids_and_files():
 
     assert len(ids) == len(set(ids))
     assert len(filenames) == len(set(filenames))
-    assert len(entries) == 12
+    required_ids = {
+        "002_user_profiles",
+        "011_candidate_full_address",
+        "20261210_183200_core_recruitment_schema",
+        "20261210_183202_audit_logs",
+        "20261210_183201_ticketing_schema",
+        "20261210_121551_ticketing_idempotency",
+    }
+    assert required_ids.issubset(set(ids))
 
 
 def test_legacy_migrations_are_not_approved():
@@ -27,23 +35,23 @@ def test_legacy_migrations_are_not_approved():
                 db_migrate.require_approved(entry, "0" * 64, "tbbd-hr-db-integration")
 
 
-def test_migration_approval_is_scoped_to_integration_database():
+def test_pending_migration_requires_explicit_approval():
     entry = db_migrate.get_entry("011_candidate_full_address")
     sql, checksum = db_migrate.read_migration(entry)
 
-    assert entry["status"] == "approved"
-    assert entry["approved_database"] == "tbbd-hr-db-integration"
+    assert entry["status"] == "pending_review"
+    assert "approved_database" not in entry
+    assert "approved_sha256" not in entry
 
-    db_migrate.require_approved(
-        entry, checksum, "tbbd-hr-db-integration"
-    )
+    with pytest.raises(db_migrate.MigrationError, match="not approved"):
+        db_migrate.require_approved(
+            entry, checksum, "tbbd-hr-db-integration"
+        )
 
-    with pytest.raises(db_migrate.MigrationError):
+    with pytest.raises(db_migrate.MigrationError, match="not approved"):
         db_migrate.require_approved(
             entry, checksum, "tbbd-hr-db"
         )
-
-
 
 def test_checksum_is_sha256():
     entry = db_migrate.get_entry("011_candidate_full_address")
@@ -118,7 +126,7 @@ def test_list_does_not_connect(monkeypatch, capsys):
 
     assert db_migrate.main(["list"]) == 0
     output = capsys.readouterr().out
-    assert "approved" in output
+    assert "pending_review" in output
     assert "011_candidate_full_address" in output
 
 

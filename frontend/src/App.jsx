@@ -88,6 +88,7 @@ export default function App() {
         if (roles.includes('Candidate')) {
           setActivePage('Candidate Dashboard')
         } else if (
+          roles.includes('Employer') ||
           roles.includes('Employer Manager') ||
           roles.includes('Employer.Manager')
         ) {
@@ -251,7 +252,7 @@ Dashboard: auth?.roles?.includes('Candidate') ? (
     'employer-access-requests': <EmployerAccessRequests auth={auth} />,
     'candidate-approvals': <CandidateApprovals />,
 
-    'Employer Dashboard': <EmployerDashboard onNavigate={setActivePage} />,
+    'Employer Dashboard': <EmployerDashboard auth={auth} onNavigate={setActivePage} />,
     'Employer My Organization': <EmployerOrganization />,
     'Employer Job Requests': <EmployerJobRequests auth={auth} />,
     'Employer Job Openings': <EmployerJobOpenings auth={auth} />,

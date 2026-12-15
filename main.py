@@ -125,12 +125,6 @@ def _resolve_application_user_id(principal):
     if not is_employer_external_principal(principal):
         return principal_id
 
-    if not has_external_employer_manager_group(principal):
-        raise HTTPException(
-            status_code=403,
-            detail="External Employer Manager group membership is required",
-        )
-
     external_object_id = str(
         principal.get("object_id") or principal_id
     ).strip()
@@ -196,10 +190,33 @@ async def get_current_user(request: Request):
         try:
             profile = _user_profile_repository.get_by_email(principal_name)
         except ValueError:
-            raise HTTPException(
-                status_code=409,
-                detail="Multiple user profiles match the signed-in email.",
+            candidate_audiences = principal.get("audiences") or []
+            if isinstance(candidate_audiences, str):
+                candidate_audiences = [candidate_audiences]
+
+            candidate_audience_ids = {
+                str(value).strip().lower()
+                for value in candidate_audiences
+                if value is not None and str(value).strip()
+            }
+
+            is_candidate_identity_for_email = (
+                str(principal.get("tenant_id") or "").lower()
+                == TBBD_EXTERNAL_ID_TENANT_ID.lower()
+                and TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID.lower()
+                in candidate_audience_ids
+                and not is_employer_identity
             )
+
+            if not is_candidate_identity_for_email:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Multiple user profiles match the signed-in email.",
+                )
+
+            # Keep the authenticated Candidate principal ID.
+            # Candidate authorization is checked separately below.
+            profile = None
         if profile is not None:
             user_id = profile.user_id
 
@@ -418,6 +435,7 @@ async def list_organizations(request: Request):
     elif (
         "HR Manager" in authorization_context.roles
         or "Employer Manager" in authorization_context.roles
+        or "Employer" in authorization_context.roles
     ) and authorization_context.organization_ids:
         organizations = [
             organization

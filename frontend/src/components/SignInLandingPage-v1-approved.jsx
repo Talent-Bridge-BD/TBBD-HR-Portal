@@ -1,6 +1,5 @@
-import '../styles/SignInLandingPage-v1-approved.css'
-import workplaceHubBanner from '../assets/images/signin-landing-banner.jpeg'
-import workplaceHubLogo from '../assets/branding/signin-landing-logo.png'
+import workplaceHubBanner from './signin-landing-banner.jpeg'
+import workplaceHubLogo from './signin-landing-logo.png'
 
 export default function WorkplaceHub({
   staffLoginUrl,
@@ -89,7 +88,7 @@ export default function WorkplaceHub({
               <span className="workplace-hub-hero-subtitle-secondary">All in One Place</span>
             </h2>
             <span className="workplace-hub-hero-accent" />
-
+            
           </div>
         </section>
 

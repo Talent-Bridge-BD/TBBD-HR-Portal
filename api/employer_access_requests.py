@@ -369,14 +369,14 @@ def activate_approved_employer_request(
         if payload.application_user_id:
             # Existing-account linking is deliberately separate from creating
             # or changing organization memberships. The target must already
-            # have an active Employer Manager membership in this organization.
+            # have an active Employer membership in this organization.
             application_user_id = payload.application_user_id.strip()
             member = next(
                 (
                     item for item in members
                     if str(item.user_id) == application_user_id
                     and str(item.status).lower() == "active"
-                    and str(item.role).strip().lower() == "employer manager"
+                    and str(item.role).strip().lower() == "employer"
                 ),
                 None,
             )
@@ -385,7 +385,7 @@ def activate_approved_employer_request(
                     status_code=409,
                     detail=(
                         "The selected application account does not have an active "
-                        "Employer Manager membership in this organization."
+                        "Employer membership in this organization."
                     ),
                 )
 
@@ -520,7 +520,7 @@ def activate_approved_employer_request(
                             "in the selected organization."
                         ),
                     )
-                if str(existing.role).strip().lower() != "employer manager":
+                if str(existing.role).strip().lower() != "employer":
                     raise HTTPException(
                         status_code=409,
                         detail=(
@@ -539,14 +539,14 @@ def activate_approved_employer_request(
                     organization_id=organization_id,
                     user_id=profile.user_id,
                     status="active",
-                    role="Employer Manager",
+                    role="Employer",
                 )
                 membership_action = "reactivate"
             else:
                 member = organization_api._organization_repository.add_membership(
                     organization_id=organization_id,
                     user_id=profile.user_id,
-                    role="Employer Manager",
+                    role="Employer",
                 )
                 membership_action = "create"
 
@@ -598,7 +598,7 @@ def activate_approved_employer_request(
                                 organization_id=organization_id,
                                 user_id=profile.user_id,
                                 status="inactive",
-                                role="Employer Manager",
+                                role="Employer",
                             )
                         except Exception:
                             raise HTTPException(
@@ -626,7 +626,7 @@ def activate_approved_employer_request(
                             organization_id=organization_id,
                             user_id=profile.user_id,
                             status="inactive",
-                            role="Employer Manager",
+                            role="Employer",
                         )
                     except Exception:
                         raise HTTPException(
@@ -682,7 +682,7 @@ def activate_approved_employer_request(
                 "external_object_id": entra_object_id,
                 "identity_provider": TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
                 "identity_tenant_id": TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
-                "role": "Employer Manager",
+                "role": "Employer",
                 "access_request_id": str(record.get("id")),
                 "identity_verification_confirmed_by_admin": True,
                 "verification_method": (
@@ -718,7 +718,7 @@ def activate_approved_employer_request(
 
         company_name = str(record.get("company_name") or "your organization")
         representative_name = str(record.get("representative_name") or "Employer")
-        portal_url = "https://employer.talentbridgebd.com"
+        portal_url = 'https://employer.talentbridgebd.com'
         plain_text = (
             f"Dear {representative_name},\n\n"
             f"Your employer access request for {company_name} has been activated "
@@ -730,12 +730,19 @@ def activate_approved_employer_request(
             "If you cannot sign in, contact the Talent Bridge BD administrator.\n\n"
             "Kind regards,\nTalent Bridge BD"
         )
-        html_content = (
-            '<div style="font-family:Arial,sans-serif;line-height:1.6">'
-            f"<p>{html.escape(plain_text).replace(chr(10), '<br>')}</p>"
-            "</div>"
-        )
 
+        escaped_text = html.escape(plain_text).replace(chr(10), chr(60) + "br" + chr(62))
+        escaped_url = html.escape(portal_url, quote=True)
+
+        tag_open = chr(60)
+        tag_close = chr(62)
+        html_content = (
+            tag_open + 'div style="font-family:Arial,sans-serif;line-height:1.6"' + tag_close
+            + tag_open + "p" + tag_close + escaped_text + tag_open + "/p" + tag_close
+            + tag_open + "p" + tag_close + tag_open + 'a href="' + escaped_url + '"' + tag_close
+            + "Open Employer Portal" + tag_open + "/a" + tag_close + tag_open + "/p" + tag_close
+            + tag_open + "/div" + tag_close
+        )
         try:
             result = EmailService().send_email(
                 recipient=recipient,
@@ -783,7 +790,7 @@ def activate_approved_employer_request(
             if audit_status == "FAILED"
             else None
         ),
-        "role": "Employer Manager",
+        "role": "Employer",
         "organization": {
             "id": organization.id,
             "name": organization.name,

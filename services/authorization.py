@@ -23,6 +23,7 @@ AUTHORIZATION_ROLES = frozenset({
     "Administrator",
     "HR Manager",
     "Employer Manager",
+    "Employer",
     "Candidate",
 })
 
@@ -39,6 +40,7 @@ def normalize_role(role):
     aliases = {
         "hr.manager": "HR Manager",
         "employer.manager": "Employer Manager",
+        "employer": "Employer",
     }
     return aliases.get(value.casefold(), value)
 
@@ -113,13 +115,14 @@ def build_authorization_context(
         )
     )
 
-    # An active Employer Manager membership is authoritative application
-    # evidence of that role. Do not infer other roles from memberships.
+    # Active Employer and Employer Manager memberships are authoritative
+    # application evidence of those organization-scoped roles.
+    # Do not infer Administrator, HR Manager, or Candidate from memberships.
     for membership in active_memberships:
         membership_role = normalize_role(
             getattr(membership, "role", "")
         )
-        if membership_role == "Employer Manager":
+        if membership_role in {"Employer", "Employer Manager"}:
             normalized_roles.add(membership_role)
 
     normalized_roles = frozenset(normalized_roles)
@@ -130,7 +133,7 @@ def build_authorization_context(
         if (
             getattr(membership, "organization_id", None)
             and normalize_role(getattr(membership, "role", ""))
-            in {"HR Manager", "Employer Manager"}
+            in {"HR Manager", "Employer Manager", "Employer"}
             and normalize_role(getattr(membership, "role", ""))
             in normalized_roles
         )
