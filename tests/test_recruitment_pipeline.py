@@ -210,11 +210,20 @@ def test_employer_manager_can_access_recruitment_pipeline(monkeypatch):
         fake_get_pipeline_counts,
     )
 
-    principal = make_principal(
-        "employer-001",
-        "Test Employer Manager",
-        groups=["2f2e6a59-1e61-4467-8642-3a76cf8aa8d1"],
+    class FakeIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            return {
+                "status": "active",
+                "application_user_id": "canonical-app-user-001",
+            }
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        FakeIdentityMappingRepository(),
     )
+
+    principal = make_external_employer_principal()
 
     client = TestClient(app)
 
@@ -366,10 +375,21 @@ def test_employer_manager_without_memberships_gets_zero_pipeline(monkeypatch):
         lambda context: expected,
     )
 
-    principal = make_principal(
-        "employer-no-org-001",
-        "Employer Without Organization",
-        roles=["Employer Manager"],
+    class FakeIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            return {
+                "status": "active",
+                "application_user_id": "canonical-app-user-002",
+            }
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        FakeIdentityMappingRepository(),
+    )
+
+    principal = make_external_employer_principal(
+        object_id="external-employer-no-org-001"
     )
 
     client = TestClient(app)
@@ -653,3 +673,259 @@ def test_repository_ignores_unknown_workflow_status(monkeypatch):
 
     assert result["Applied"] == 5
     assert "UnexpectedStatus" not in result
+
+
+def make_external_employer_principal(
+    object_id="external-object-001",
+    audience="d5079e97-35ed-47cb-8f20-3f86875751a4",
+    groups=None,
+):
+    claims = [
+        {"typ": "name", "val": "External Employer Manager"},
+        {
+            "typ": "tid",
+            "val": "c8573333-aad0-4a28-8e40-c20e17989f61",
+        },
+        {"typ": "oid", "val": object_id},
+        {"typ": "aud", "val": audience},
+    ]
+
+    claims.extend(
+        {"typ": "groups", "val": group}
+        for group in (
+            groups
+            if groups is not None
+            else ["2f2e6a59-1e61-4467-8642-3a76cf8aa8d1"]
+        )
+    )
+
+    return base64.b64encode(
+        json.dumps({"claims": claims}).encode("utf-8")
+    ).decode("utf-8")
+
+
+def test_external_employer_uses_canonical_application_user_id(monkeypatch):
+    expected = pipeline_response()
+    mapping_calls = []
+    membership_user_ids = []
+
+    class FakeIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            mapping_calls.append(kwargs)
+            return {
+                "status": "active",
+                "application_user_id": "canonical-app-user-001",
+            }
+
+    class FakeOrganizationRepository:
+        def get_active_memberships(self, user_id):
+            membership_user_ids.append(user_id)
+            return [
+                OrganizationMembership(
+                    id="membership-external-001",
+                    organization_id="org-001",
+                    user_id=user_id,
+                    role="Employer Manager",
+                    status="active",
+                )
+            ]
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        FakeIdentityMappingRepository(),
+    )
+    monkeypatch.setattr(
+        recruitment_api,
+        "_organization_repository",
+        FakeOrganizationRepository(),
+    )
+    monkeypatch.setattr(
+        recruitment_api._repository,
+        "get_pipeline_counts",
+        lambda context: expected,
+    )
+
+    principal = make_external_employer_principal()
+
+    response = TestClient(app).get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("external-principal-001", principal),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == expected
+    assert mapping_calls == [
+        {
+            "provider": "TBBDEmployerExternalID",
+            "tenant_id": "c8573333-aad0-4a28-8e40-c20e17989f61",
+            "external_object_id": "external-object-001",
+        }
+    ]
+    assert membership_user_ids == ["canonical-app-user-001"]
+
+
+def test_external_employer_without_mapping_is_rejected(monkeypatch):
+    class FakeIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            return None
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        FakeIdentityMappingRepository(),
+    )
+
+    principal = make_external_employer_principal()
+
+    response = TestClient(app).get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("external-principal-001", principal),
+    )
+
+    assert response.status_code == 403
+
+
+def test_external_employer_with_inactive_mapping_is_rejected(monkeypatch):
+    class FakeIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            return {
+                "status": "revoked",
+                "application_user_id": "canonical-app-user-001",
+            }
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        FakeIdentityMappingRepository(),
+    )
+
+    principal = make_external_employer_principal()
+
+    response = TestClient(app).get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("external-principal-001", principal),
+    )
+
+    assert response.status_code == 403
+
+
+def test_external_employer_without_manager_group_is_rejected(monkeypatch):
+    class UnexpectedIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            raise AssertionError("Mapping must not be queried")
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        UnexpectedIdentityMappingRepository(),
+    )
+
+    principal = make_external_employer_principal(groups=[])
+
+    response = TestClient(app).get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("external-principal-001", principal),
+    )
+
+    assert response.status_code == 403
+
+
+def test_external_employer_with_wrong_audience_is_rejected(monkeypatch):
+    class UnexpectedIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            raise AssertionError("Mapping must not be queried")
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        UnexpectedIdentityMappingRepository(),
+    )
+
+    principal = make_external_employer_principal(
+        audience="wrong-client-id"
+    )
+
+    response = TestClient(app).get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("external-principal-001", principal),
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Employer identity has an invalid tenant or audience"
+    )
+
+
+
+def test_external_employer_from_wrong_tenant_is_rejected(monkeypatch):
+    class UnexpectedIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            raise AssertionError("Mapping must not be queried")
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        UnexpectedIdentityMappingRepository(),
+    )
+
+    principal = make_external_employer_principal()
+    payload = json.loads(base64.b64decode(principal))
+
+    for claim in payload["claims"]:
+        if claim.get("typ") == "tid":
+            claim["val"] = "319c9d59-c5f1-48d3-af49-4f959b5e02c1"
+
+    principal = base64.b64encode(
+        json.dumps(payload).encode("utf-8")
+    ).decode("utf-8")
+
+    response = TestClient(app).get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("external-principal-001", principal),
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Employer Manager access requires the configured External ID tenant"
+    )
+
+
+def test_external_employer_with_missing_application_user_id_is_rejected(
+    monkeypatch,
+):
+    class FakeIdentityMappingRepository:
+        def get_mapping(self, **kwargs):
+            return {
+                "status": "active",
+                "application_user_id": "",
+            }
+
+    class UnexpectedOrganizationRepository:
+        def get_active_memberships(self, user_id):
+            raise AssertionError(
+                "Organization membership must not be queried"
+            )
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_identity_mapping_repository",
+        FakeIdentityMappingRepository(),
+    )
+    monkeypatch.setattr(
+        recruitment_api,
+        "_organization_repository",
+        UnexpectedOrganizationRepository(),
+    )
+
+    principal = make_external_employer_principal()
+
+    response = TestClient(app).get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("external-principal-001", principal),
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Employer identity mapping has no application user"
+    )

@@ -26,6 +26,15 @@ class EmployerDashboardRepository(ABC):
     ) -> EmployerDashboard:
         raise NotImplementedError
 
+    def get_global_dashboard(
+        self,
+        context: AuthorizationContext,
+        employer_name: str,
+    ) -> EmployerDashboard:
+        raise NotImplementedError(
+            "Global dashboard is not implemented by this repository"
+        )
+
 
 class InMemoryEmployerDashboardRepository(EmployerDashboardRepository):
     def __init__(self, dashboard: EmployerDashboard | None = None):
@@ -43,6 +52,24 @@ class InMemoryEmployerDashboardRepository(EmployerDashboardRepository):
         return EmployerDashboard(
             employer_name=employer_name,
             organization_name=self.dashboard.organization_name,
+            stats=self.dashboard.stats,
+            pipeline=self.dashboard.pipeline,
+        )
+
+    def get_global_dashboard(
+        self,
+        context: AuthorizationContext,
+        employer_name: str,
+    ) -> EmployerDashboard:
+        if not context.is_global_administrator:
+            raise PermissionError("Global Administrator access is required")
+
+        if self.dashboard is None:
+            raise RuntimeError("Employer dashboard test data has not been configured")
+
+        return EmployerDashboard(
+            employer_name=employer_name,
+            organization_name=None,
             stats=self.dashboard.stats,
             pipeline=self.dashboard.pipeline,
         )
@@ -101,6 +128,127 @@ class SqlEmployerDashboardRepository(EmployerDashboardRepository):
                 self.SQL_ACCESS_TOKEN_ATTRIBUTE: token_struct,
             },
         )
+
+
+    def get_global_dashboard(
+        self,
+        context: AuthorizationContext,
+        employer_name: str,
+    ) -> EmployerDashboard:
+        if not context.is_global_administrator:
+            raise PermissionError("Global Administrator access is required")
+
+        with self._connection() as connection:
+            cursor = connection.cursor()
+
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM dbo.jobs
+                WHERE status = N'open'
+                """
+            )
+            active_jobs = int(cursor.fetchone()[0])
+
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM dbo.applications AS a
+                INNER JOIN dbo.jobs AS j
+                    ON j.id = a.job_id
+                WHERE a.status = N'submitted'
+                """
+            )
+            new_applications = int(cursor.fetchone()[0])
+
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM dbo.candidates AS c
+                WHERE c.workflow_status NOT IN (N'Completed')
+                  AND EXISTS (
+                    SELECT 1
+                    FROM dbo.applications AS a
+                    INNER JOIN dbo.jobs AS j
+                        ON j.id = a.job_id
+                    WHERE a.candidate_id = c.id
+                      AND a.status NOT IN (N'rejected', N'withdrawn')
+                  )
+                """
+            )
+            candidates_pipeline = int(cursor.fetchone()[0])
+
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM dbo.interviews AS i
+                INNER JOIN dbo.applications AS a
+                    ON a.id = i.application_id
+                INNER JOIN dbo.jobs AS j
+                    ON j.id = a.job_id
+                WHERE i.status IN (N'scheduled', N'rescheduled')
+                  AND i.scheduled_start >= SYSUTCDATETIME()
+                """
+            )
+            interviews_upcoming = int(cursor.fetchone()[0])
+
+            cursor.execute(
+                """
+                SELECT
+                    c.workflow_status AS status,
+                    COUNT(*) AS status_count
+                FROM dbo.candidates AS c
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM dbo.applications AS a
+                    INNER JOIN dbo.jobs AS j
+                        ON j.id = a.job_id
+                    WHERE a.candidate_id = c.id
+                      AND a.status NOT IN (N'rejected', N'withdrawn')
+                )
+                GROUP BY c.workflow_status
+                """
+            )
+
+            pipeline_counts = {
+                "Applied": 0,
+                "Screening": 0,
+                "Interview": 0,
+                "Trade Test": 0,
+                "Medical": 0,
+                "Visa Processing": 0,
+                "Ticketing": 0,
+                "Onboarding": 0,
+                "Deployment": 0,
+                "Completed": 0,
+            }
+
+            for row in cursor.fetchall():
+                if row.status in pipeline_counts:
+                    pipeline_counts[row.status] = int(row.status_count)
+
+            return EmployerDashboard(
+                employer_name=employer_name,
+                organization_name=None,
+                stats=EmployerDashboardStats(
+                    active_jobs=active_jobs,
+                    new_applications=new_applications,
+                    candidates_pipeline=candidates_pipeline,
+                    interviews_upcoming=interviews_upcoming,
+                ),
+                pipeline=EmployerPipeline(
+                    applied=pipeline_counts["Applied"],
+                    screening=pipeline_counts["Screening"],
+                    interview=pipeline_counts["Interview"],
+                    trade_test=pipeline_counts["Trade Test"],
+                    medical=pipeline_counts["Medical"],
+                    visa_processing=pipeline_counts["Visa Processing"],
+                    ticketing=pipeline_counts["Ticketing"],
+                    onboarding=pipeline_counts["Onboarding"],
+                    deployment=pipeline_counts["Deployment"],
+                    completed=pipeline_counts["Completed"],
+                ),
+            )
 
     def get_dashboard(
         self,
