@@ -30,7 +30,7 @@ export default function EmployerAccessRequest() {
     setSubmitting(true)
 
     try {
-      const response = await fetch('/api/employer-access-requests', {
+      const response = await fetch('/api/public/employer-access-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
@@ -100,7 +100,7 @@ export default function EmployerAccessRequest() {
             <p>{result.message}</p>
 
             <p>
-              Reference: <strong>{result.request_id}</strong>
+              Reference: <strong>{result.request?.id || result.request_id || 'Pending'}</strong>
             </p>
 
             <p>
