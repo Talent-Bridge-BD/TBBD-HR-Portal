@@ -1,5 +1,5 @@
-import workplaceHubBanner from './signin-landing-banner.jpeg'
-import workplaceHubLogo from './signin-landing-logo.png'
+import workplaceHubBanner from '../assets/images/signin-landing-banner.jpeg'
+import workplaceHubLogo from '../assets/branding/signin-landing-logo.png'
 
 export default function WorkplaceHub({
   staffLoginUrl,
