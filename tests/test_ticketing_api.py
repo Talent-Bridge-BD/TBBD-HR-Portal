@@ -149,7 +149,7 @@ def test_list_ticketing(client):
 
 def test_create_ticketing(client):
     ticket = sample_ticketing()
-    ticketing_api._repository.create.return_value = ticket
+    ticketing_api._repository.create_idempotent.return_value = ticket
 
     response = client.post(
         "/api/ticketing",
@@ -164,7 +164,10 @@ def test_create_ticketing(client):
             "departure_datetime": "2026-10-01T10:30:00",
             "arrival_datetime": "2026-10-01T13:45:00",
         },
-        headers=auth_headers(),
+        headers={
+            **auth_headers(),
+            "Idempotency-Key": "test-ticket-create-001",
+        },
     )
 
     assert response.status_code == 200
@@ -172,7 +175,7 @@ def test_create_ticketing(client):
     assert data["airline_name"] == "Qatar Airways"
     assert data["flight_number"] == "QR641"
     assert data["status"] == "Issued"
-    ticketing_api._repository.create.assert_called_once()
+    ticketing_api._repository.create_idempotent.assert_called_once()
 
 
 def test_get_ticketing(client):

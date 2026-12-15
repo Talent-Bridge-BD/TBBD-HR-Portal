@@ -232,3 +232,98 @@
     width: 100%;
   }
 }
+
+/* Employer activation controls */
+
+.employer-access-admin__activation,
+.employer-access-admin__activation-result {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.employer-access-admin__activation h3,
+.employer-access-admin__activation-result h3 {
+  margin: 0;
+  color: #0B2545;
+  font-size: 1.05rem;
+}
+
+.employer-access-admin__activation > label:not(.employer-access-admin__verification) {
+  color: #0F172A;
+  font-weight: 600;
+}
+
+.employer-access-admin__activation input[type="text"],
+.employer-access-admin__activation select {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0F172A;
+  font: inherit;
+}
+
+.employer-access-admin__activation input:focus,
+.employer-access-admin__activation select:focus {
+  outline: 2px solid #0067B8;
+  outline-offset: 1px;
+}
+
+.employer-access-admin__activation input:disabled,
+.employer-access-admin__activation select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.employer-access-admin__verification {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #F8FAFC;
+  color: #0F172A;
+  line-height: 1.5;
+}
+
+.employer-access-admin__verification input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: #0B5CAD;
+}
+
+.employer-access-admin__activation-result {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.employer-access-admin__activation-message {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.employer-access-admin__result-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #FDE68A;
+  border-radius: 8px;
+  background: #FFFBEB;
+  color: #92400E;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .employer-access-admin__verification {
+    align-items: flex-start;
+  }
+}

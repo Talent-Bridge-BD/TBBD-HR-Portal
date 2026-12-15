@@ -2,8 +2,15 @@ from fastapi import APIRouter, HTTPException, Request
 
 from repositories.organization import SqlOrganizationRepository
 from repositories.recruitment_pipeline import RecruitmentPipelineRepository
+from repositories.external_identity import SqlExternalIdentityMappingRepository
 from services.authorization import build_authorization_context
-from services.local_auth import get_request_principal
+from services.local_auth import (
+    TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
+    TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+    get_request_principal,
+    has_external_employer_manager_group,
+    is_employer_external_principal,
+)
 
 router = APIRouter(
     prefix="/api/recruitment",
@@ -12,6 +19,9 @@ router = APIRouter(
 
 _repository = RecruitmentPipelineRepository()
 _organization_repository = SqlOrganizationRepository()
+_identity_mapping_repository = SqlExternalIdentityMappingRepository(
+    _organization_repository._connection
+)
 
 AUTHORIZATION_GROUPS = {
     "Administrator": "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66",
@@ -32,7 +42,7 @@ def _get_principal(request: Request) -> tuple[str, set[str]]:
             detail="Authenticated user identity is required",
         )
 
-    principal_id = principal.get("id")
+    principal_id = str(principal.get("id") or "").strip()
 
     if not principal_id:
         raise HTTPException(
@@ -61,8 +71,62 @@ def _get_principal(request: Request) -> tuple[str, set[str]]:
     if not roles:
         roles.add("Employee")
 
-    return principal_id, roles
+    if "Employer Manager" in roles:
+        tenant_id = str(principal.get("tenant_id") or "").strip()
 
+        if tenant_id.casefold() != TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID.casefold():
+            raise HTTPException(
+                status_code=403,
+                detail="Employer Manager access requires the configured External ID tenant",
+            )
+
+        if not is_employer_external_principal(principal):
+            raise HTTPException(
+                status_code=403,
+                detail="Employer identity has an invalid tenant or audience",
+            )
+
+        if not has_external_employer_manager_group(principal):
+            raise HTTPException(
+                status_code=403,
+                detail="Employer Manager group membership is required",
+            )
+
+        external_object_id = str(
+            principal.get("object_id") or principal_id
+        ).strip()
+
+        mapping = _identity_mapping_repository.get_mapping(
+            provider=TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
+            tenant_id=TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+            external_object_id=external_object_id,
+        )
+
+        if mapping is None:
+            raise HTTPException(
+                status_code=403,
+                detail="Employer identity is not linked to an application user",
+            )
+
+        if str(mapping.get("status") or "").casefold() != "active":
+            raise HTTPException(
+                status_code=403,
+                detail="Employer identity mapping is not active",
+            )
+
+        application_user_id = str(
+            mapping.get("application_user_id") or ""
+        ).strip()
+
+        if not application_user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Employer identity mapping has no application user",
+            )
+
+        principal_id = application_user_id
+
+    return principal_id, roles
 
 @router.get("/pipeline")
 def get_pipeline(request: Request):

@@ -49,6 +49,9 @@ class TicketingService:
             arrival_datetime=arrival_datetime,
         )
 
+    def create_idempotent(self, **kwargs) -> Ticketing:
+        return self.repository.create_idempotent(**kwargs)
+
     def get(
         self,
         ticketing_id: str,
