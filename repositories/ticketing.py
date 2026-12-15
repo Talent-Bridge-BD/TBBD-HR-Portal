@@ -1,4 +1,6 @@
+import os
 import struct
+import json
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Optional
@@ -6,6 +8,10 @@ from typing import Optional
 from azure.identity import DefaultAzureCredential
 
 from models.ticketing import Ticketing
+
+
+class IdempotencyConflictError(ValueError):
+    pass
 
 
 class TicketingRepository(ABC):
@@ -64,8 +70,16 @@ class SqlTicketingRepository(TicketingRepository):
     SQL_ACCESS_TOKEN_ATTRIBUTE = 1256
 
     def __init__(self):
-        self.server = "tbbd-sql-sea.database.windows.net"
-        self.database = "tbbd-hr-db"
+        self.server = (
+            os.getenv("TICKETING_SQL_SERVER")
+            or os.getenv("SQL_SERVER")
+            or "tbbd-sql-sea.database.windows.net"
+        )
+        self.database = (
+            os.getenv("TICKETING_SQL_DATABASE")
+            or os.getenv("SQL_DATABASE")
+            or "tbbd-hr-db"
+        )
         self.credential = DefaultAzureCredential()
 
     def _connection(self):
@@ -221,6 +235,183 @@ class SqlTicketingRepository(TicketingRepository):
             connection.commit()
 
         return self._map_row(row)
+
+    def create_idempotent(
+        self,
+        *,
+        user_id: str,
+        user_email: Optional[str],
+        user_name: Optional[str],
+        idempotency_key: str,
+        request_hash: str,
+        application_id: str,
+        airline_name: Optional[str] = None,
+        flight_number: Optional[str] = None,
+        booking_reference: Optional[str] = None,
+        ticket_number: Optional[str] = None,
+        departure_airport: Optional[str] = None,
+        arrival_airport: Optional[str] = None,
+        departure_datetime: Optional[datetime] = None,
+        arrival_datetime: Optional[datetime] = None,
+    ) -> Ticketing:
+        ticket_columns = """
+            id,
+            application_id,
+            airline_name,
+            flight_number,
+            booking_reference,
+            ticket_number,
+            departure_airport,
+            arrival_airport,
+            departure_datetime,
+            arrival_datetime,
+            status,
+            ticket_document_reference,
+            notes,
+            created_at,
+            updated_at
+        """
+
+        with self._connection() as connection:
+            cursor = connection.cursor()
+
+            try:
+                cursor.execute(
+                    """
+                    SELECT request_hash, ticketing_id
+                    FROM dbo.ticketing_idempotency
+                        WITH (UPDLOCK, HOLDLOCK)
+                    WHERE user_id = ?
+                      AND idempotency_key = ?;
+                    """,
+                    user_id,
+                    idempotency_key,
+                )
+                existing = cursor.fetchone()
+
+                if existing is not None:
+                    if existing.request_hash.strip() != request_hash:
+                        raise IdempotencyConflictError(
+                            "Idempotency-Key was already used with a different request."
+                        )
+
+                    cursor.execute(
+                        f"""
+                        SELECT {ticket_columns}
+                        FROM dbo.ticketing
+                        WHERE id = ?;
+                        """,
+                        existing.ticketing_id,
+                    )
+                    row = cursor.fetchone()
+
+                    if row is None:
+                        raise RuntimeError(
+                            "Idempotency record references a missing ticket."
+                        )
+
+                    result = self._map_row(row)
+                    connection.commit()
+                    return result
+
+                cursor.execute(
+                    """
+                    INSERT INTO dbo.ticketing (
+                        application_id,
+                        airline_name,
+                        flight_number,
+                        booking_reference,
+                        ticket_number,
+                        departure_airport,
+                        arrival_airport,
+                        departure_datetime,
+                        arrival_datetime
+                    )
+                    OUTPUT
+                        INSERTED.id,
+                        INSERTED.application_id,
+                        INSERTED.airline_name,
+                        INSERTED.flight_number,
+                        INSERTED.booking_reference,
+                        INSERTED.ticket_number,
+                        INSERTED.departure_airport,
+                        INSERTED.arrival_airport,
+                        INSERTED.departure_datetime,
+                        INSERTED.arrival_datetime,
+                        INSERTED.status,
+                        INSERTED.ticket_document_reference,
+                        INSERTED.notes,
+                        INSERTED.created_at,
+                        INSERTED.updated_at
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    application_id,
+                    airline_name,
+                    flight_number,
+                    booking_reference,
+                    ticket_number,
+                    departure_airport,
+                    arrival_airport,
+                    departure_datetime,
+                    arrival_datetime,
+                )
+                row = cursor.fetchone()
+                ticket = self._map_row(row)
+
+                cursor.execute(
+                    """
+                    INSERT INTO dbo.ticketing_idempotency (
+                        user_id,
+                        idempotency_key,
+                        request_hash,
+                        ticketing_id
+                    )
+                    VALUES (?, ?, ?, ?);
+                    """,
+                    user_id,
+                    idempotency_key,
+                    request_hash,
+                    ticket.id,
+                )
+
+                audit_details = json.dumps(
+                    {"application_id": str(application_id)},
+                    ensure_ascii=False,
+                )
+
+                cursor.execute(
+                    """
+                    INSERT INTO dbo.audit_logs (
+                        user_id,
+                        user_email,
+                        user_name,
+                        organization_id,
+                        event_type,
+                        action,
+                        entity_type,
+                        entity_id,
+                        status,
+                        details
+                    )
+                    VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?);
+                    """,
+                    user_id,
+                    user_email,
+                    user_name,
+                    "ticketing",
+                    "create",
+                    "ticketing",
+                    str(ticket.id),
+                    "success",
+                    audit_details,
+                )
+
+                connection.commit()
+                return ticket
+
+            except Exception:
+                connection.rollback()
+                raise
 
     def get(
         self,
