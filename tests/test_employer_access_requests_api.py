@@ -463,7 +463,7 @@ def test_admin_activation_refuses_pending_request(monkeypatch):
     assert captured["emails"] == []
 
 
-def test_admin_activation_creates_employer_manager_and_sends_email(monkeypatch):
+def test_admin_activation_creates_employer_and_sends_email(monkeypatch):
     captured = _prepare_admin_activation_test(monkeypatch)
 
     response = TestClient(app).post(
@@ -478,12 +478,12 @@ def test_admin_activation_creates_employer_manager_and_sends_email(monkeypatch):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["membership_status"] == "ACTIVE"
-    assert body["role"] == "Employer Manager"
+    assert body["role"] == "Employer"
     assert body["notification_status"] == "SENT"
     assert captured["memberships"] == [{
         "organization_id": "org-activation-test",
         "user_id": "verified-entra-object-id",
-        "role": "Employer Manager",
+        "role": "Employer",
     }]
     assert len(captured["profiles"]) == 1
     profile = captured["profiles"][0]
@@ -517,7 +517,7 @@ def test_admin_activation_keeps_membership_when_email_fails(monkeypatch):
     assert body["membership_status"] == "ACTIVE"
     assert body["notification_status"] == "FAILED"
     assert len(captured["memberships"]) == 1
-    assert captured["memberships"][0]["role"] == "Employer Manager"
+    assert captured["memberships"][0]["role"] == "Employer"
     assert (
         "update", "activation-delivery-test", "FAILED",
         "Email send failed (RuntimeError)."
@@ -988,7 +988,7 @@ def test_admin_activation_compensates_when_mapping_creation_fails(monkeypatch):
         "organization_id": "org-activation-test",
         "user_id": "verified-entra-object-id",
         "status": "inactive",
-        "role": "Employer Manager",
+        "role": "Employer",
     }]
     assert captured["mappings"] == []
 

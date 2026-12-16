@@ -231,6 +231,11 @@ export default function EmployerDashboard({ auth, onNavigate }) {
 
   const { stats, pipeline } = dashboard
   const roles = Array.isArray(auth?.roles) ? auth.roles : []
+  const isOrdinaryEmployer =
+    roles.includes('Employer') &&
+    !roles.some((item) =>
+      ['Employer Manager', 'Employer.Manager', 'HR Manager', 'Administrator'].includes(item),
+    )
   const role =
     roles.find((item) =>
       ['Employer Manager', 'Employer.Manager', 'HR Manager', 'Administrator'].includes(item),
@@ -275,6 +280,8 @@ export default function EmployerDashboard({ auth, onNavigate }) {
           onClick={() => onNavigate('Employer Job Openings')}
         />
 
+        {!isOrdinaryEmployer && (
+          <>
         <StatCard
           icon={<DashboardIcon name="document" />}
           label="New applications"
@@ -298,8 +305,11 @@ export default function EmployerDashboard({ auth, onNavigate }) {
           detail="Scheduled interviews"
           onClick={() => onNavigate('Employer Interviews / Tests')}
         />
+          </>
+        )}
       </div>
 
+      {!isOrdinaryEmployer && (
       <section className="dashboard-grid">
         <DashboardCard title="Recruitment Pipeline">
           <div className="overview-grid">
@@ -487,6 +497,7 @@ export default function EmployerDashboard({ auth, onNavigate }) {
         </DashboardCard>
 
       </section>
+      )}
 
       <section className="dashboard-card">
         <div className="card-heading">
@@ -494,30 +505,43 @@ export default function EmployerDashboard({ auth, onNavigate }) {
         </div>
 
         <div className="quick-actions">
-          <QuickAction
-            icon={<DashboardIcon name="plus" />}
-            label="Create Job"
-            onClick={() => onNavigate('Employer Job Openings')}
-          />
-
-          <QuickAction
-            icon={<DashboardIcon name="users" />}
-            label="Review Candidates"
-            onClick={() => onNavigate('Employer Candidates')}
-          />
-
-          <QuickAction
-            icon={<DashboardIcon name="calendar" />}
-            label="Schedule Interview"
-            onClick={() => onNavigate('Employer Interviews / Tests')}
-          />
-
-          <QuickAction
-            icon={<DashboardIcon name="document" />}
-            label="Create Offer"
-            onClick={() => onNavigate('Employer Hiring')}
-          />
-
+          {isOrdinaryEmployer ? (
+            <>
+              <QuickAction
+                icon={<DashboardIcon name="document" />}
+                label="View Job Requests"
+                onClick={() => onNavigate('Employer Job Requests')}
+              />
+              <QuickAction
+                icon={<DashboardIcon name="briefcase" />}
+                label="View Job Openings"
+                onClick={() => onNavigate('Employer Job Openings')}
+              />
+            </>
+          ) : (
+            <>
+              <QuickAction
+                icon={<DashboardIcon name="plus" />}
+                label="Create Job"
+                onClick={() => onNavigate('Employer Job Openings')}
+              />
+              <QuickAction
+                icon={<DashboardIcon name="users" />}
+                label="Review Candidates"
+                onClick={() => onNavigate('Employer Candidates')}
+              />
+              <QuickAction
+                icon={<DashboardIcon name="calendar" />}
+                label="Schedule Interview"
+                onClick={() => onNavigate('Employer Interviews / Tests')}
+              />
+              <QuickAction
+                icon={<DashboardIcon name="document" />}
+                label="Create Offer"
+                onClick={() => onNavigate('Employer Hiring')}
+              />
+            </>
+          )}
           <QuickAction
             icon={<DashboardIcon name="settings" />}
             label="Manage Organization"

@@ -33,7 +33,6 @@ from services.local_auth import (
     TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
     get_request_principal,
     is_employer_external_principal,
-    has_external_employer_manager_group,
 )
 from repositories.application_roles import (
     application_role_repository as _application_role_assignment_repository,
@@ -134,11 +133,6 @@ def _resolve_application_user_id(principal):
     if not is_employer_external_principal(principal):
         return principal_id
 
-    if not has_external_employer_manager_group(principal):
-        raise HTTPException(
-            status_code=403,
-            detail="External Employer Manager group membership is required",
-        )
 
     external_object_id = str(
         principal.get("object_id") or principal_id
@@ -333,14 +327,27 @@ async def list_organizations(request: Request):
             detail="Organization access is required",
         )
 
+    is_ordinary_employer = (
+        "Employer" in context.roles
+        and not context.roles.intersection(
+            {"Employer Manager", "Employer.Manager", "HR Manager", "Administrator"}
+        )
+    )
+
     return {
         "organizations": [
             {
                 "id": organization.id,
                 "name": organization.name,
                 "status": organization.status,
-                "member_count": len(
-                    _organization_repository.list_members(organization.id)
+                **(
+                    {}
+                    if is_ordinary_employer
+                    else {
+                        "member_count": len(
+                            _organization_repository.list_members(organization.id)
+                        )
+                    }
                 ),
             }
             for organization in organizations

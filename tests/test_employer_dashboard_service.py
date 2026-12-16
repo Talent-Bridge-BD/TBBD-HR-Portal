@@ -104,3 +104,61 @@ def test_employer_manager_cannot_access_another_organization():
 
     with pytest.raises(PermissionError, match="not authorized for organization"):
         service.get_dashboard(context, "Test Employer", "org-002")
+
+
+def test_ordinary_employer_receives_restricted_dashboard():
+    dashboard = EmployerDashboard(
+        employer_name="Test Employer",
+        organization_name="Test Organization",
+        stats=EmployerDashboardStats(4, 8, 15, 3),
+        pipeline=EmployerPipeline(5, 3, 1, 1, 1, 1, 1, 1, 1, 1),
+    )
+
+    repository = InMemoryEmployerDashboardRepository(dashboard)
+    service = EmployerDashboardService(repository)
+
+    context = AuthorizationContext(
+        user_id="employer-001",
+        roles=frozenset({"Employer"}),
+        organization_ids=frozenset({"org-001"}),
+        is_global_administrator=False,
+    )
+
+    result = service.get_dashboard(
+        context, "Test Employer", "org-001"
+    )
+
+    assert result.stats.active_jobs == 4
+    assert result.stats.new_applications == 0
+    assert result.stats.candidates_pipeline == 0
+    assert result.stats.interviews_upcoming == 0
+    assert result.pipeline.applied == 0
+    assert result.pipeline.screening == 0
+    assert result.pipeline.interview == 0
+
+
+def test_ordinary_employer_cannot_access_another_organization():
+    dashboard = EmployerDashboard(
+        employer_name="Test Employer",
+        organization_name="Test Organization",
+        stats=EmployerDashboardStats(4, 8, 15, 3),
+        pipeline=EmployerPipeline(5, 3, 1, 1, 1, 1, 1, 1, 1, 1),
+    )
+
+    repository = InMemoryEmployerDashboardRepository(dashboard)
+    service = EmployerDashboardService(repository)
+
+    context = AuthorizationContext(
+        user_id="employer-001",
+        roles=frozenset({"Employer"}),
+        organization_ids=frozenset({"org-001"}),
+        is_global_administrator=False,
+    )
+
+    with pytest.raises(
+        PermissionError,
+        match="not authorized for organization",
+    ):
+        service.get_dashboard(
+            context, "Test Employer", "org-002"
+        )

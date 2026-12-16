@@ -72,10 +72,21 @@ export default function Sidebar({ activePage, onNavigate, auth }) {
   ])
 
   const canAccessEmployerPortal = hasAnyRole(auth, [
+    'Employer',
     'Employer Manager',
+    'Employer.Manager',
     'HR Manager',
     'Administrator',
   ])
+
+  const isOrdinaryEmployer =
+    hasAnyRole(auth, ['Employer']) &&
+    !hasAnyRole(auth, [
+      'Employer Manager',
+      'Employer.Manager',
+      'HR Manager',
+      'Administrator',
+    ])
   const canAccessCandidatePortal =
     !isAdministrator &&
     !isHRManager &&
@@ -110,6 +121,9 @@ export default function Sidebar({ activePage, onNavigate, auth }) {
           <span className="nav-section-title">WORKPLACE HUB</span>
           {workplaceNavigation
             .filter(([label]) => {
+              if (isOrdinaryEmployer) {
+                return label === 'My Profile'
+              }
               if (canAccessCandidatePortal) {
                 return ['Dashboard', 'My Profile'].includes(label)
               }
@@ -180,7 +194,18 @@ export default function Sidebar({ activePage, onNavigate, auth }) {
         {canAccessEmployerPortal && (
           <div className="nav-section platform-nav-section">
             <span className="nav-section-title">EMPLOYER PORTAL</span>
-            {employerNavigation.map(renderItem)}
+            {(isOrdinaryEmployer
+              ? employerNavigation.filter(([label]) =>
+                  [
+                    'Employer Dashboard',
+                    'Employer My Organization',
+                    'Employer Job Requests',
+                    'Employer Job Openings',
+                    'Employer Notifications',
+                  ].includes(label),
+                )
+              : employerNavigation
+            ).map(renderItem)}
           </div>
         )}
         {canAccessCandidatePortal && (

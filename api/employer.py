@@ -111,12 +111,6 @@ async def get_employer_dashboard(
                 detail="Employer External ID application audience is invalid",
             )
 
-        if not has_external_employer_manager_group(principal):
-            raise HTTPException(
-                status_code=403,
-                detail="External Employer Manager group membership is required",
-            )
-
         external_object_id = str(principal.get("object_id") or "").strip()
         if not external_object_id:
             raise HTTPException(
@@ -129,19 +123,7 @@ async def get_employer_dashboard(
             tenant_id=TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
             external_object_id=external_object_id,
         )
-        if mapping is not None:
-            if str(mapping.get("status", "")).lower() != "active":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Employer identity mapping is not active",
-                )
-            application_user_id = str(mapping.get("application_user_id") or "")
-            if not application_user_id:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Employer identity is not linked to an application account",
-                )
-        else:
+        if mapping is None:
             raise HTTPException(
                 status_code=403,
                 detail=(
@@ -149,24 +131,48 @@ async def get_employer_dashboard(
                     "to an application account"
                 ),
             )
+        if str(mapping.get("status", "")).lower() != "active":
+            raise HTTPException(
+                status_code=403,
+                detail="Employer identity mapping is not active",
+            )
 
+        application_user_id = str(mapping.get("application_user_id") or "").strip()
+        if not application_user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Employer identity is not linked to an application account",
+            )
+
+        is_external_manager = has_external_employer_manager_group(principal)
+        permitted_membership_roles = (
+            {"employer manager", "employer.manager"}
+            if is_external_manager
+            else {"employer"}
+        )
         memberships = tuple(
             membership
             for membership in _organization_repository.get_active_memberships(
                 application_user_id
             )
             if str(getattr(membership, "role", "")).strip().casefold()
-            in {"employer manager", "employer.manager"}
+            in permitted_membership_roles
             and str(getattr(membership, "status", "")).strip().casefold()
             == "active"
         )
         if not memberships:
+            required_role = (
+                "Employer Manager"
+                if is_external_manager
+                else "Employer"
+            )
             raise HTTPException(
                 status_code=403,
-                detail="An active Employer Manager organization membership is required",
+                detail=f"An active {required_role} organization membership is required",
             )
+
         principal_id = application_user_id
-        roles = {"Employer Manager"}
+        roles = {"Employer Manager"} if is_external_manager else {"Employer"}
     else:
         memberships = _organization_repository.get_active_memberships(
             principal_id
@@ -180,7 +186,7 @@ async def get_employer_dashboard(
 
     if not has_any_role(
         context,
-        {"Employer Manager", "HR Manager", "Administrator"},
+        {"Employer", "Employer Manager", "HR Manager", "Administrator"},
     ):
         raise HTTPException(
             status_code=403,

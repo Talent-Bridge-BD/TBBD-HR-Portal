@@ -23,8 +23,9 @@ def resolve_employer_principal(principal):
     """Return a principal using its canonical application user ID.
 
     Non-Employer principals are returned unchanged.
-    Employer External ID principals must have the correct audience,
-    Employer Manager group, and an active external identity mapping.
+    Employer External ID principals must have the correct audience
+    and an active external identity mapping. Endpoint authorization
+    separately enforces organization membership and role permissions.
     """
     if not principal:
         return principal
@@ -42,11 +43,6 @@ def resolve_employer_principal(principal):
             detail="Employer External ID application audience is invalid",
         )
 
-    if not has_external_employer_manager_group(principal):
-        raise HTTPException(
-            status_code=403,
-            detail="External Employer Manager group membership is required",
-        )
 
     external_object_id = str(
         principal.get("object_id") or ""

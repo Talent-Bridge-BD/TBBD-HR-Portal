@@ -34,6 +34,19 @@ class EmployerDashboardService:
 
         require_organization_access(context, organization_id)
 
+        if (
+            has_any_role(context, {"Employer"})
+            and not has_any_role(
+                context,
+                {"Employer Manager", "HR Manager", "Administrator"},
+            )
+        ):
+            return self.repository.get_restricted_dashboard(
+                context=context,
+                employer_name=employer_name,
+                organization_id=organization_id,
+            )
+
         return self.repository.get_dashboard(
             context=context,
             employer_name=employer_name,

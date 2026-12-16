@@ -3,7 +3,7 @@ import PageHeader from '../components/PageHeader'
 import { authenticatedFetch } from '../utils/auth'
 import { useOrganization } from '../context/OrganizationContext'
 
-export default function EmployerOrganization() {
+export default function EmployerOrganization({ auth }) {
   const {
     selectedOrganizationId,
     selectedOrganization,
@@ -13,6 +13,15 @@ export default function EmployerOrganization() {
   const [organization, setOrganization] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const roles = Array.isArray(auth?.roles) ? auth.roles : []
+  const accessRole =
+    roles.some((role) =>
+      ['Employer Manager', 'Employer.Manager'].includes(role),
+    ) ? 'Employer Manager' :
+    roles.includes('HR Manager') ? 'HR Manager' :
+    roles.includes('Administrator') ? 'Administrator' :
+    roles.includes('Employer') ? 'Employer' :
+    'Not available'
 
   useEffect(() => {
     let mounted = true
@@ -156,7 +165,7 @@ export default function EmployerOrganization() {
 
           <div className="profile-field">
             <span className="profile-field-label">Access Role</span>
-            <strong>Employer Manager</strong>
+            <strong>{accessRole}</strong>
           </div>
         </div>
       </div>
