@@ -42,7 +42,7 @@ export function OrganizationProvider({ auth, children }) {
 
       if (administrator) {
         try {
-          const response = await authenticatedFetch('/api/organizations')
+          const response = await authenticatedFetch('/api/administrator/organizations')
 
           if (!response.ok) {
             throw new Error(
