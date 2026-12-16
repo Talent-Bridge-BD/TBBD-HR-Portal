@@ -7,6 +7,8 @@ export default function MyProfile({ auth }) {
   const { selectedOrganization, organizationLoading } = useOrganization()
   const name = auth?.user?.name || 'Employee'
   const email = auth?.user?.email || 'Not available'
+  const isHrManagerPrivacyAccount =
+    email.trim().toLowerCase() === 'hr.manager@loyaltrademanagement.com'
 
   const role =
     auth?.roles?.find((item) => item === 'Administrator') ||
@@ -212,10 +214,12 @@ export default function MyProfile({ auth }) {
             <strong>{loading ? 'Loading...' : profile.full_name}</strong>
           </div>
 
-          <div className="profile-information-item">
-            <span>Mobile Phone</span>
-            <strong>{loading ? 'Loading...' : profile.phone || 'Not set'}</strong>
-          </div>
+          {!isHrManagerPrivacyAccount && (
+            <div className="profile-information-item">
+              <span>Mobile Phone</span>
+              <strong>{loading ? 'Loading...' : profile.phone || 'Not set'}</strong>
+            </div>
+          )}
 
           <div className="profile-information-item">
             <span>Primary Email</span>
@@ -376,17 +380,19 @@ export default function MyProfile({ auth }) {
                 />
               </div>
 
-              <div className="profile-form-field">
-                <label htmlFor="profile-phone">Mobile Phone</label>
-                <input
-                  id="profile-phone"
-                  type="tel"
-                  value={draft.phone}
-                  onChange={(event) =>
-                    updateDraft('phone', event.target.value)
-                  }
-                />
-              </div>
+              {!isHrManagerPrivacyAccount && (
+                <div className="profile-form-field">
+                  <label htmlFor="profile-phone">Mobile Phone</label>
+                  <input
+                    id="profile-phone"
+                    type="tel"
+                    value={draft.phone}
+                    onChange={(event) =>
+                      updateDraft('phone', event.target.value)
+                    }
+                  />
+                </div>
+              )}
 
               <div className="profile-form-field">
                 <label htmlFor="profile-primary-email">Primary Email</label>
