@@ -104,9 +104,17 @@ export default function App() {
       .then((data) => {
         if (!mounted) return
 
-        setAuth(data)
-
         const roles = Array.isArray(data?.roles) ? data.roles : []
+
+        // Keep authenticated non-candidate accounts out of candidate mode.
+        if (isCandidateMode && data?.authenticated && !roles.includes('Candidate')) {
+          const nextUrl = new URL(window.location.href)
+          nextUrl.searchParams.delete('authMode')
+          window.location.replace(`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`)
+          return
+        }
+
+        setAuth(data)
 
         if (roles.includes('Candidate')) {
           setActivePage('Candidate Dashboard')
