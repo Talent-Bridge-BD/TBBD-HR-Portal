@@ -26,6 +26,15 @@ class EmployerDashboardRepository(ABC):
     ) -> EmployerDashboard:
         raise NotImplementedError
 
+    @abstractmethod
+    def get_restricted_dashboard(
+        self,
+        context: AuthorizationContext,
+        employer_name: str,
+        organization_id: str,
+    ) -> EmployerDashboard:
+        raise NotImplementedError
+
     def get_global_dashboard(
         self,
         context: AuthorizationContext,
@@ -54,6 +63,26 @@ class InMemoryEmployerDashboardRepository(EmployerDashboardRepository):
             organization_name=self.dashboard.organization_name,
             stats=self.dashboard.stats,
             pipeline=self.dashboard.pipeline,
+        )
+
+    def get_restricted_dashboard(
+        self,
+        context: AuthorizationContext,
+        employer_name: str,
+        organization_id: str,
+    ) -> EmployerDashboard:
+        if self.dashboard is None:
+            raise RuntimeError("Employer dashboard test data has not been configured")
+        return EmployerDashboard(
+            employer_name=employer_name,
+            organization_name=self.dashboard.organization_name,
+            stats=EmployerDashboardStats(
+                active_jobs=self.dashboard.stats.active_jobs,
+                new_applications=0,
+                candidates_pipeline=0,
+                interviews_upcoming=0,
+            ),
+            pipeline=EmployerPipeline(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         )
 
     def get_global_dashboard(
@@ -249,6 +278,58 @@ class SqlEmployerDashboardRepository(EmployerDashboardRepository):
                     completed=pipeline_counts["Completed"],
                 ),
             )
+
+    def get_restricted_dashboard(
+        self,
+        context: AuthorizationContext,
+        employer_name: str,
+        organization_id: str,
+    ) -> EmployerDashboard:
+        organization_id = str(organization_id or "").strip()
+        if not organization_id:
+            raise ValueError("A selected organization is required")
+
+        with self._connection() as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM dbo.jobs
+                WHERE organization_id = CONVERT(uniqueidentifier, ?)
+                  AND status = N'open'
+                """,
+                organization_id,
+            )
+            active_jobs = int(cursor.fetchone()[0])
+
+            cursor.execute(
+                """
+                SELECT TOP (1) o.name
+                FROM dbo.organizations AS o
+                WHERE o.id = CONVERT(uniqueidentifier, ?)
+                  AND o.status = N'active'
+                ORDER BY o.name
+                """,
+                organization_id,
+            )
+            organization_row = cursor.fetchone()
+            organization_name = (
+                str(organization_row.name)
+                if organization_row is not None
+                else None
+            )
+
+        return EmployerDashboard(
+            employer_name=employer_name,
+            organization_name=organization_name,
+            stats=EmployerDashboardStats(
+                active_jobs=active_jobs,
+                new_applications=0,
+                candidates_pipeline=0,
+                interviews_upcoming=0,
+            ),
+            pipeline=EmployerPipeline(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        )
 
     def get_dashboard(
         self,

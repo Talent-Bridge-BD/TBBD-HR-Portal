@@ -285,3 +285,151 @@ def test_employer_manager_cannot_list_jobs_for_another_organization(
     assert response.json()["detail"] == (
         "User is not authorized for this organization"
     )
+
+
+def _setup_ordinary_employer_job_access(monkeypatch):
+    import api.job as job_api
+    from models.job import Job
+    from models.organization import OrganizationMembership
+
+    job = Job(
+        id="job-001",
+        organization_id="org-001",
+        title="Office Executive",
+        status="published",
+    )
+
+    monkeypatch.setattr(
+        job_api,
+        "_organization_repository",
+        type(
+            "FakeOrganizationRepository",
+            (),
+            {
+                "get_active_memberships": (
+                    lambda self, user_id: [
+                        OrganizationMembership(
+                            id="membership-001",
+                            organization_id="org-001",
+                            user_id=user_id,
+                            role="Employer",
+                            status="active",
+                        )
+                    ]
+                ),
+            },
+        )(),
+    )
+
+    monkeypatch.setattr(
+        job_api,
+        "_job_service",
+        type(
+            "FakeJobService",
+            (),
+            {
+                "list_jobs": lambda self, organization_id: (
+                    [job] if organization_id == "org-001" else []
+                ),
+                "get_job": lambda self, organization_id, job_id: (
+                    job
+                    if organization_id == "org-001" and job_id == "job-001"
+                    else None
+                ),
+            },
+        )(),
+    )
+
+    principal = make_principal(
+        "employer-001",
+        "Test Employer",
+    )
+
+    return {
+        "X-MS-CLIENT-PRINCIPAL-ID": "employer-001",
+        "X-MS-CLIENT-PRINCIPAL-NAME": "employer@example.com",
+        "X-MS-CLIENT-PRINCIPAL": principal,
+    }
+
+
+def test_ordinary_employer_can_read_jobs_in_own_organization(monkeypatch):
+    from fastapi.testclient import TestClient
+    from main import app
+
+    headers = _setup_ordinary_employer_job_access(monkeypatch)
+    client = TestClient(app)
+
+    list_response = client.get(
+        "/api/jobs?organization_id=org-001",
+        headers=headers,
+    )
+    assert list_response.status_code == 200
+    assert [job["id"] for job in list_response.json()["jobs"]] == [
+        "job-001"
+    ]
+
+    detail_response = client.get(
+        "/api/jobs/job-001?organization_id=org-001",
+        headers=headers,
+    )
+    assert detail_response.status_code == 200
+    assert detail_response.json()["job"]["organization_id"] == "org-001"
+
+
+def test_ordinary_employer_cannot_read_jobs_in_another_organization(
+    monkeypatch,
+):
+    from fastapi.testclient import TestClient
+    from main import app
+
+    headers = _setup_ordinary_employer_job_access(monkeypatch)
+    client = TestClient(app)
+
+    list_response = client.get(
+        "/api/jobs?organization_id=org-002",
+        headers=headers,
+    )
+    assert list_response.status_code == 403
+
+    detail_response = client.get(
+        "/api/jobs/job-001?organization_id=org-002",
+        headers=headers,
+    )
+    assert detail_response.status_code == 403
+
+
+def test_ordinary_employer_cannot_create_update_or_extend_jobs(monkeypatch):
+    from fastapi.testclient import TestClient
+    from main import app
+
+    headers = _setup_ordinary_employer_job_access(monkeypatch)
+    client = TestClient(app)
+
+    job_payload = {
+        "organization_id": "org-001",
+        "title": "Unauthorized Job Change",
+    }
+
+    create_response = client.post(
+        "/api/jobs",
+        headers=headers,
+        json=job_payload,
+    )
+    assert create_response.status_code == 403
+
+    update_response = client.put(
+        "/api/jobs/job-001",
+        headers=headers,
+        json=job_payload,
+    )
+    assert update_response.status_code == 403
+
+    deadline_response = client.patch(
+        "/api/jobs/job-001/application-deadline",
+        headers=headers,
+        json={
+            "organization_id": "org-001",
+            "closing_at": "2027-01-31T17:00:00Z",
+        },
+    )
+    assert deadline_response.status_code == 403

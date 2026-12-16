@@ -121,6 +121,35 @@ def test_candidate_cannot_access_recruitment_pipeline(monkeypatch):
     assert response.status_code == 403
 
 
+def test_ordinary_employer_cannot_access_recruitment_pipeline(monkeypatch):
+    principal = make_principal(
+        "employer-001",
+        "Test Employer",
+        roles=["Employer"],
+    )
+
+    def unexpected_membership_lookup(self, user_id):
+        raise AssertionError("Unauthorized Employer must be rejected before membership lookup")
+
+    monkeypatch.setattr(
+        recruitment_api,
+        "_organization_repository",
+        type(
+            "FakeOrganizationRepository",
+            (),
+            {"get_active_memberships": unexpected_membership_lookup},
+        )(),
+    )
+
+    client = TestClient(app)
+    response = client.get(
+        "/api/recruitment/pipeline",
+        headers=auth_headers("employer-001", principal),
+    )
+
+    assert response.status_code == 403
+
+
 def test_hr_manager_can_access_recruitment_pipeline(monkeypatch):
     expected = pipeline_response()
 

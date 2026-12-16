@@ -12,6 +12,7 @@ function isAdministrator(auth) {
 function isOrganizationScopedRole(auth) {
   return (
     auth?.roles?.includes('HR Manager') ||
+    auth?.roles?.includes('Employer') ||
     auth?.roles?.some((role) =>
       ['Employer Manager', 'Employer.Manager'].includes(role),
     )
@@ -85,13 +86,7 @@ export function OrganizationProvider({ auth, children }) {
           }
 
           const data = await response.json()
-
-          console.log("ORG MATCH DEBUG", {
-          organizationIds,
-          apiOrganizations: data?.organizations,
-         })
-
-          const organizations = (data?.organizations || []).filter(
+const organizations = (data?.organizations || []).filter(
             (organization) =>
               organizationIds.some(
                 (id) =>
@@ -99,18 +94,8 @@ export function OrganizationProvider({ auth, children }) {
                   String(organization.id).trim().toLowerCase(),
               ),
           )
-
-           console.log("ORG FILTER RESULT", organizations)
-
-          if (mounted) {
-
-          console.log("ORG DEBUG", {
-           auth,
-            organizationIds,
-            organizations,
-       })
-
-          setAvailableOrganizations(organizations)
+if (mounted) {
+setAvailableOrganizations(organizations)
           }
         } catch (error) {
           console.error('Failed to load organizations:', error)

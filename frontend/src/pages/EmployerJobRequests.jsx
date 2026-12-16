@@ -59,6 +59,21 @@ export default function EmployerJobRequests({ auth }) {
     )
   }, [auth])
 
+  const canEditRequest = (request) => {
+    const roles = auth?.roles || []
+    const hasElevatedRole = roles.some((role) =>
+      ["Employer Manager", "HR Manager", "Administrator"].includes(role),
+    )
+    if (hasElevatedRole) return true
+
+    return (
+      roles.includes("Employer") &&
+      Boolean(auth?.user?.id) &&
+      String(request?.requested_by || "").trim().toLowerCase() ===
+        String(auth.user.id).trim().toLowerCase()
+    )
+  }
+
   const loadRequests = async () => {
     if (!organizationId) {
       setRequests([])
@@ -622,13 +637,15 @@ export default function EmployerJobRequests({ auth }) {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <button
-                      type="button"
-                      className="employer-request-secondary-button"
-                      onClick={() => handleEditRequest(request)}
-                    >
-                      Edit Request
-                    </button>
+                    {canEditRequest(request) && (
+                      <button
+                        type="button"
+                        className="employer-request-secondary-button"
+                        onClick={() => handleEditRequest(request)}
+                      >
+                        Edit Request
+                      </button>
+                    )}
 
                     {canReviewRequests && (
                       <>
