@@ -850,3 +850,40 @@
     text-align: center;
   }
 }
+
+/* Approved mobile readability and targeted CTA refinements - 2026-12-16 */
+
+@media (max-width: 760px) {
+  .workplace-hub-card-title {
+    font-size: 17px;
+  }
+
+  .workplace-hub-label {
+    font-size: 13px;
+  }
+
+  .workplace-hub-card-description {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .workplace-hub-card--green .workplace-hub-card-cta,
+  .workplace-hub-card--orange .workplace-hub-card-cta {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+    width: 60%;
+    max-width: 100%;
+    box-sizing: border-box;
+    gap: 5px;
+    padding: 6px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .workplace-hub-card-title {
+    font-size: 17px;
+  }
+}
