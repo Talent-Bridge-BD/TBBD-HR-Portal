@@ -1259,7 +1259,7 @@
 }
 
 
-/* FINAL MOBILE ACTION BUTTON HEIGHT - ALL FOUR CARDS */
+/* FINAL MOBILE ACTION BUTTON HEIGHT AND TYPOGRAPHY - ALL FOUR CARDS */
 @media (max-width: 760px) {
   .workplace-hub-shell .workplace-hub-card
   .workplace-hub-card-actions .workplace-hub-card-cta {
@@ -1270,6 +1270,9 @@
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
   }
 }
 
