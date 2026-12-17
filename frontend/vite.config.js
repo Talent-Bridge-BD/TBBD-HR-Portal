@@ -8,8 +8,8 @@ export default defineConfig(({ mode }) => {
   return {
     resolve: {
       alias: {
-        'react/jsx-runtime': resolve(__dirname, 'node_modules/react/jsx-runtime.js'),
-        'react/jsx-dev-runtime': resolve(__dirname, 'node_modules/react/jsx-dev-runtime.js'),
+        'react/jsx-runtime': resolve(import.meta.dirname, 'node_modules/react/jsx-runtime.js'),
+        'react/jsx-dev-runtime': resolve(import.meta.dirname, 'node_modules/react/jsx-dev-runtime.js'),
       },
     },
     plugins: [react()],
@@ -38,9 +38,9 @@ export default defineConfig(({ mode }) => {
           },
         },
         input: {
-          main: resolve(__dirname, 'index.html'),
-          redirect: resolve(__dirname, 'redirect.html'),
-          employer_access_request: resolve(__dirname, 'employer-access-request.html'),
+          main: resolve(import.meta.dirname, 'index.html'),
+          redirect: resolve(import.meta.dirname, 'redirect.html'),
+          employer_access_request: resolve(import.meta.dirname, 'employer-access-request.html'),
         },
       },
     },
