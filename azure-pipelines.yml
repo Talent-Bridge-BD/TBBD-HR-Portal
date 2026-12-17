@@ -15,7 +15,7 @@ pool:
     - Agent.Name -equals TBBD-Mac-Agent-01-ARM-native
 
 variables:
-  pythonExecutable: '/opt/homebrew/bin/python3.11'
+  tbbdPythonExecutable: '/opt/homebrew/bin/python3.11'
   nodeVersion: '20.x'
 
 steps:
@@ -82,7 +82,7 @@ steps:
 
         export PATH="/opt/homebrew/bin:$PATH"
 
-        PYTHON_BIN="$(pythonExecutable)"
+        PYTHON_BIN="$(tbbdPythonExecutable)"
 
         if [ ! -x "$PYTHON_BIN" ]; then
           echo "ERROR: Python executable not found: $PYTHON_BIN"
