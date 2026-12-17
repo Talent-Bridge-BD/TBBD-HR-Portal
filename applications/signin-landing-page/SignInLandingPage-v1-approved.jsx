@@ -37,7 +37,7 @@ export default function WorkplaceHub({
       id: 'employer-access',
       title: 'Employer Access Request & Sign In',
       label: 'For Employers',
-      description: 'Request employer access and workforce services.',
+      description: 'Request access & manage workforce.',
       href: '/employer-access-request',
       icon: 'employer',
       theme: 'purple',
@@ -177,7 +177,7 @@ export default function WorkplaceHub({
                       </div>
                       <div className="workplace-hub-card-actions">
                         <a
-                          className="workplace-hub-card-cta"
+                          className="workplace-hub-card-cta employer-signin-cta"
                           href={employerLoginUrl}
                         >
                           Employer Sign In <span aria-hidden="true">→</span>

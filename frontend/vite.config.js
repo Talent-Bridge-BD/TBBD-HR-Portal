@@ -8,18 +8,39 @@ export default defineConfig(({ mode }) => {
   return {
     resolve: {
       alias: {
-        'react/jsx-runtime': resolve(__dirname, 'node_modules/react/jsx-runtime.js'),
-        'react/jsx-dev-runtime': resolve(__dirname, 'node_modules/react/jsx-dev-runtime.js'),
+        'react/jsx-runtime': resolve(import.meta.dirname, 'node_modules/react/jsx-runtime.js'),
+        'react/jsx-dev-runtime': resolve(import.meta.dirname, 'node_modules/react/jsx-dev-runtime.js'),
       },
     },
     plugins: [react()],
 
     build: {
-      rollupOptions: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'msal-vendor',
+                test: /node_modules[\\/]@azure[\\/]msal-browser[\\/]/,
+                priority: 15,
+              },
+              {
+                name: 'vendor',
+                test: /node_modules[\\/]/,
+                priority: 10,
+              },
+            ],
+          },
+        },
         input: {
-          main: resolve(__dirname, 'index.html'),
-          redirect: resolve(__dirname, 'redirect.html'),
-          employer_access_request: resolve(__dirname, 'employer-access-request.html'),
+          main: resolve(import.meta.dirname, 'index.html'),
+          redirect: resolve(import.meta.dirname, 'redirect.html'),
+          employer_access_request: resolve(import.meta.dirname, 'employer-access-request.html'),
         },
       },
     },
