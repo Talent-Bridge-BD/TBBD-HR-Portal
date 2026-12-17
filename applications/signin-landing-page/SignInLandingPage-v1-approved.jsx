@@ -37,7 +37,7 @@ export default function WorkplaceHub({
       id: 'employer-access',
       title: 'Employer Access Request & Sign In',
       label: 'For Employers',
-      description: 'Request employer access and workforce services.',
+      description: 'Request access & manage workforce.',
       href: '/employer-access-request',
       icon: 'employer',
       theme: 'purple',

@@ -1257,3 +1257,38 @@
     transform: translateY(10px);
   }
 }
+
+
+/* FINAL MOBILE ACTION BUTTON HEIGHT - ALL FOUR CARDS */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card
+  .workplace-hub-card-actions .workplace-hub-card-cta {
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    flex: 0 0 40px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+
+/* MOBILE EMPLOYER DESCRIPTION - MOVE UP 10PX */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--purple
+  .workplace-hub-card-description {
+    position: relative;
+    top: -10px;
+  }
+}
+
+
+/* MOBILE CANDIDATE SIGN-IN DESCRIPTION - MOVE UP 4PX */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--blue
+  .workplace-hub-card-description {
+    position: relative;
+    top: -4px;
+  }
+}
