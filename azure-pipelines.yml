@@ -352,6 +352,42 @@ steps:
           "$(TBBD_PYTHON)" -m pytest -q
         fi
 
+  # Publish immutable AMD64 image to Azure Container Registry (main only)
+  - task: AzureCLI@2
+    displayName: 'Build and publish AMD64 image to ACR'
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    inputs:
+      azureSubscription: 'tbbd-acr-connection'
+      scriptType: 'bash'
+      scriptLocation: 'inlineScript'
+      workingDirectory: '$(Build.SourcesDirectory)'
+      inlineScript: |
+        set -euo pipefail
+
+        echo "Verifying Docker and Buildx on the pipeline agent..."
+        docker version
+        docker buildx version
+        docker buildx inspect --bootstrap
+
+        echo "Authenticating to Azure Container Registry..."
+        az acr login --name tbbdregistry
+
+        IMAGE="tbbdregistry.azurecr.io/tbbd-hr-portal:$(Build.SourceVersion)"
+
+        echo "Building and publishing: $IMAGE"
+        docker buildx build \
+          --platform linux/amd64 \
+          --pull \
+          --tag "$IMAGE" \
+          --push \
+          .
+
+        echo "Verifying published image..."
+        az acr repository show \
+          --name tbbdregistry \
+          --image "tbbd-hr-portal:$(Build.SourceVersion)" \
+          --output table
+
   # Final CI summary
   - task: Bash@3
     displayName: 'Final CI summary'
