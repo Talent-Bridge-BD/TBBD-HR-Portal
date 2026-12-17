@@ -1,6 +1,5 @@
 from dataclasses import replace
 from datetime import datetime
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
