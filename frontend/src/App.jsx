@@ -70,6 +70,7 @@ const PORTAL_ROLES = [
   'HR Manager',
   'Employer Manager',
   'Employer.Manager',
+  'Employer',
   'Candidate',
 ]
 
@@ -120,7 +121,8 @@ export default function App() {
           setActivePage('Candidate Dashboard')
         } else if (
           roles.includes('Employer Manager') ||
-          roles.includes('Employer.Manager')
+          roles.includes('Employer.Manager') ||
+          roles.includes('Employer')
         ) {
           setActivePage('Employer Dashboard')
         } else {
@@ -306,6 +308,22 @@ export default function App() {
   }
 
   const isCandidate = roles.includes('Candidate')
+  const isOrdinaryEmployer =
+    roles.includes('Employer') &&
+    !roles.some((role) =>
+      ['Employer Manager', 'Employer.Manager', 'HR Manager', 'Administrator'].includes(role),
+    )
+  const ordinaryEmployerPages = new Set([
+    'Employer Dashboard',
+    'Employer My Organization',
+    'Employer Job Requests',
+    'Employer Job Openings',
+    'Employer Notifications',
+  ])
+  const effectiveActivePage =
+    isOrdinaryEmployer && !ordinaryEmployerPages.has(activePage)
+      ? 'Employer Dashboard'
+      : activePage
 
   const pages = {
     Dashboard: isCandidate ? (
@@ -341,7 +359,7 @@ export default function App() {
     'Employer Dashboard': (
       <EmployerDashboard auth={auth} onNavigate={setActivePage} />
     ),
-    'Employer My Organization': <EmployerOrganization />,
+    'Employer My Organization': <EmployerOrganization auth={auth} />,
     'Employer Job Requests': <EmployerJobRequests auth={auth} />,
     'Employer Job Openings': <EmployerJobOpenings auth={auth} />,
         'Employer Applications': <EmployerApplications auth={auth} />,
@@ -386,14 +404,14 @@ export default function App() {
 
         <div className="app-body">
           <Sidebar
-            activePage={activePage}
+            activePage={effectiveActivePage}
             onNavigate={setActivePage}
             auth={auth}
           />
 
           <main className="main-content">
             <OrganizationSelector />
-            {pages[activePage] || (
+            {pages[effectiveActivePage] || (
               <PlatformPlaceholder
                 area="TBBD PLATFORM"
                 title="Page Not Found"

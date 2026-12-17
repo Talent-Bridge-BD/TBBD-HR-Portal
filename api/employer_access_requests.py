@@ -438,6 +438,7 @@ def activate_approved_employer_request(
             raise HTTPException(status_code=404, detail="Active organization not found.")
 
         members = organization_api._organization_repository.list_members(organization_id)
+        membership_role = "Employer Manager"
 
         if payload.application_user_id:
             # Existing-account linking is deliberately separate from creating
@@ -529,6 +530,7 @@ def activate_approved_employer_request(
             audit_target_user_id = application_user_id
         else:
             # Profile-backed activation for a newly onboarded employer.
+            membership_role = "Employer"
             request_email = str(record.get("email") or "").strip()
             existing_mapping = _identity_mapping_repository.get_mapping(
                 provider=TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
@@ -620,7 +622,8 @@ def activate_approved_employer_request(
                             "in the selected organization."
                         ),
                     )
-                if str(existing.role).strip().lower() != "employer manager":
+                existing_role = str(existing.role).strip().casefold()
+                if existing_role not in {"employer", "employer manager"}:
                     raise HTTPException(
                         status_code=409,
                         detail=(
@@ -628,6 +631,11 @@ def activate_approved_employer_request(
                             "Review it separately before activation."
                         ),
                     )
+                membership_role = (
+                    "Employer Manager"
+                    if existing_role == "employer manager"
+                    else "Employer"
+                )
 
             if profile_to_create is not None:
                 profile = _user_profile_repository.save_profile(profile_to_create)
@@ -639,14 +647,14 @@ def activate_approved_employer_request(
                     organization_id=organization_id,
                     user_id=profile.user_id,
                     status="active",
-                    role="Employer Manager",
+                    role=membership_role,
                 )
                 membership_action = "reactivate"
             else:
                 member = organization_api._organization_repository.add_membership(
                     organization_id=organization_id,
                     user_id=profile.user_id,
-                    role="Employer Manager",
+                    role=membership_role,
                 )
                 membership_action = "create"
 
@@ -698,7 +706,7 @@ def activate_approved_employer_request(
                                 organization_id=organization_id,
                                 user_id=profile.user_id,
                                 status="inactive",
-                                role="Employer Manager",
+                                role=membership_role,
                             )
                         except Exception:
                             raise HTTPException(
@@ -726,7 +734,7 @@ def activate_approved_employer_request(
                             organization_id=organization_id,
                             user_id=profile.user_id,
                             status="inactive",
-                            role="Employer Manager",
+                            role=membership_role,
                         )
                     except Exception:
                         raise HTTPException(
@@ -782,7 +790,7 @@ def activate_approved_employer_request(
                 "external_object_id": entra_object_id,
                 "identity_provider": TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
                 "identity_tenant_id": TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
-                "role": "Employer Manager",
+                "role": membership_role,
                 "access_request_id": str(record.get("id")),
                 "identity_verification_confirmed_by_admin": True,
                 "verification_method": (
@@ -883,7 +891,7 @@ def activate_approved_employer_request(
             if audit_status == "FAILED"
             else None
         ),
-        "role": "Employer Manager",
+        "role": membership_role,
         "organization": {
             "id": organization.id,
             "name": organization.name,

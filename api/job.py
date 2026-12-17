@@ -62,7 +62,10 @@ class ApplicationDeadlineUpdate(BaseModel):
     closing_at: datetime
 
 
-def get_job_authorization_context(request: Request):
+def get_job_authorization_context(
+    request: Request,
+    allowed_roles=None,
+):
     principal = get_request_principal(request)
     principal = resolve_employer_principal(principal)
 
@@ -72,38 +75,39 @@ def get_job_authorization_context(request: Request):
             detail="Authenticated user identity is required",
         )
 
-    role_context = build_authorization_context_from_principal(
+    memberships = _organization_repository.get_active_memberships(
+        principal["id"],
+    )
+    context = build_authorization_context_from_principal(
         principal,
-        [],
+        memberships,
     )
 
-    allowed_roles = {
-        "Employer Manager",
-        "HR Manager",
-        "Administrator",
-    }
+    if allowed_roles is None:
+        allowed_roles = {
+            "Employer Manager",
+            "HR Manager",
+            "Administrator",
+        }
 
-    if not has_any_role(role_context, allowed_roles):
+    if not has_any_role(context, allowed_roles):
         raise HTTPException(
             status_code=403,
             detail="Recruitment management role is required",
         )
 
-    memberships = _organization_repository.get_active_memberships(
-        principal["id"],
-    )
-
-    return build_authorization_context_from_principal(
-        principal,
-        memberships,
-    )
+    return context
 
 
 def _require_organization_access(
     request: Request,
     organization_id: str,
+    allowed_roles=None,
 ):
-    context = get_job_authorization_context(request)
+    context = get_job_authorization_context(
+        request,
+        allowed_roles=allowed_roles,
+    )
 
     if is_global_administrator(context):
         return context
@@ -122,17 +126,17 @@ async def list_jobs(
     organization_id: str,
     request: Request,
 ):
-    context = get_job_authorization_context(request)
-
-    if is_global_administrator(context):
-        jobs = _job_service.list_jobs(organization_id)
-    else:
-        if organization_id not in context.organization_ids:
-            raise HTTPException(
-                status_code=403,
-                detail="User is not authorized for this organization",
-            )
-        jobs = _job_service.list_jobs(organization_id)
+    _require_organization_access(
+        request,
+        organization_id,
+        allowed_roles={
+            "Employer",
+            "Employer Manager",
+            "HR Manager",
+            "Administrator",
+        },
+    )
+    jobs = _job_service.list_jobs(organization_id)
 
     return {
         "jobs": [
@@ -151,8 +155,13 @@ async def get_job(
     _require_organization_access(
         request,
         organization_id,
+        allowed_roles={
+            "Employer",
+            "Employer Manager",
+            "HR Manager",
+            "Administrator",
+        },
     )
-
     job = _job_service.get_job(
         organization_id,
         job_id,

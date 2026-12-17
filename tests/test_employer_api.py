@@ -506,3 +506,158 @@ def test_external_employer_dashboard_scopes_only_active_employer_manager_organiz
         {"manager-org"}
     )
     assert captured["organization_id"] == "manager-org"
+
+
+def test_external_ordinary_employer_receives_restricted_dashboard(monkeypatch):
+    from types import SimpleNamespace
+
+    dashboard = EmployerDashboard(
+        employer_name="Ordinary Employer",
+        organization_name="Employer Organization",
+        stats=EmployerDashboardStats(4, 8, 15, 3),
+        pipeline=EmployerPipeline(5, 3, 1, 1, 1, 1, 1, 1, 1, 1),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_service",
+        EmployerDashboardService(
+            InMemoryEmployerDashboardRepository(dashboard)
+        ),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_identity_mapping_repository",
+        type("FakeMappingRepository", (), {
+            "get_mapping": lambda self, **kwargs: {
+                "application_user_id": "ordinary-canonical-user",
+                "status": "Active",
+            }
+        })(),
+    )
+
+    membership_roles = []
+
+    def get_memberships(self, user_id):
+        assert user_id == "ordinary-canonical-user"
+        memberships = [
+            ("employer-org", "Employer", "active"),
+            ("manager-org", "Employer Manager", "active"),
+            ("hr-org", "HR Manager", "active"),
+            ("inactive-org", "Employer", "inactive"),
+        ]
+        membership_roles.extend(role for _, role, _ in memberships)
+        return [
+            SimpleNamespace(
+                user_id=user_id,
+                organization_id=org_id,
+                role=role,
+                status=status,
+            )
+            for org_id, role, status in memberships
+        ]
+
+    monkeypatch.setattr(
+        employer_api,
+        "_organization_repository",
+        type("FakeOrganizationRepository", (), {
+            "get_active_memberships": get_memberships,
+            "list_active_organizations": lambda self: [
+                SimpleNamespace(id="employer-org", name="Employer Organization"),
+                SimpleNamespace(id="manager-org", name="Manager Organization"),
+                SimpleNamespace(id="hr-org", name="HR Organization"),
+            ],
+        })(),
+    )
+
+    external_object_id = "ordinary-employer-external-object-id"
+    encoded = make_principal(
+        external_object_id,
+        "Ordinary Employer",
+        tenant_id=employer_api.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        audience=TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+        object_id=external_object_id,
+    )
+
+    response = TestClient(app).get(
+        "/api/employer/dashboard?organization_id=employer-org",
+        headers={
+            "X-MS-CLIENT-PRINCIPAL-ID": external_object_id,
+            "X-MS-CLIENT-PRINCIPAL": encoded,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["organization_name"] == "Employer Organization"
+    assert data["stats"] == {
+        "active_jobs": 4,
+        "new_applications": 0,
+        "candidates_pipeline": 0,
+        "interviews_upcoming": 0,
+    }
+    assert data["pipeline"] == {
+        "applied": 0,
+        "screening": 0,
+        "interview": 0,
+        "trade_test": 0,
+        "medical": 0,
+        "visa_processing": 0,
+        "ticketing": 0,
+        "onboarding": 0,
+        "deployment": 0,
+        "completed": 0,
+    }
+
+
+def test_external_ordinary_employer_cannot_access_another_members_organization(
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        employer_api,
+        "_identity_mapping_repository",
+        type("FakeMappingRepository", (), {
+            "get_mapping": lambda self, **kwargs: {
+                "application_user_id": "ordinary-canonical-user",
+                "status": "Active",
+            }
+        })(),
+    )
+    monkeypatch.setattr(
+        employer_api,
+        "_organization_repository",
+        type("FakeOrganizationRepository", (), {
+            "get_active_memberships": lambda self, user_id: [
+                SimpleNamespace(
+                    user_id=user_id,
+                    organization_id="employer-org",
+                    role="Employer",
+                    status="active",
+                )
+            ],
+            "list_active_organizations": lambda self: [
+                SimpleNamespace(id="employer-org"),
+                SimpleNamespace(id="other-org"),
+            ],
+        })(),
+    )
+
+    external_object_id = "ordinary-employer-isolation-object-id"
+    encoded = make_principal(
+        external_object_id,
+        "Ordinary Employer",
+        tenant_id=employer_api.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+        audience=TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+        object_id=external_object_id,
+    )
+
+    response = TestClient(app).get(
+        "/api/employer/dashboard?organization_id=other-org",
+        headers={
+            "X-MS-CLIENT-PRINCIPAL-ID": external_object_id,
+            "X-MS-CLIENT-PRINCIPAL": encoded,
+        },
+    )
+
+    assert response.status_code == 403

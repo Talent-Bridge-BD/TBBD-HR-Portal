@@ -129,6 +129,31 @@ def test_application_authorization_accepts_administrator_token_role(
     assert api.is_global_administrator(context)
 
 
+def test_application_authorization_rejects_ordinary_employer(monkeypatch):
+    principal = {
+        "id": "employer-001",
+        "email": "employer@example.test",
+        "claims": [
+            {"typ": "roles", "val": "Employer"},
+        ],
+    }
+
+    setup_application_authorization(
+        monkeypatch,
+        principal,
+        None,
+        False,
+    )
+
+    try:
+        api.get_application_authorization_context(None)
+    except HTTPException as exc:
+        assert exc.status_code == 403
+        assert exc.detail == "Employer management role is required"
+    else:
+        raise AssertionError("Expected ordinary Employer to be rejected")
+
+
 def test_application_authorization_rejects_user_without_allowed_role(
     monkeypatch,
 ):

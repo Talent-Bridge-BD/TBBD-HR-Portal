@@ -100,27 +100,26 @@ def get_job_request_authorization_context(request: Request):
     if ADMINISTRATOR_GROUP_ID in group_ids:
         roles.add("Administrator")
 
-    allowed_roles = {
-        "Employer Manager",
-        "HR Manager",
-        "Administrator",
-    }
-
-    if not roles.intersection(allowed_roles):
-        raise HTTPException(
-            status_code=403,
-            detail="Employer management role is required",
-        )
-
     memberships = _organization_repository.get_active_memberships(
         principal_id
     )
-
-    return build_authorization_context(
+    context = build_authorization_context(
         user_id=principal_id,
         roles=roles,
         memberships=memberships,
     )
+    allowed_roles = {
+        "Employer",
+        "Employer Manager",
+        "HR Manager",
+        "Administrator",
+    }
+    if not context.roles.intersection(allowed_roles):
+        raise HTTPException(
+            status_code=403,
+            detail="Active employer organization membership is required",
+        )
+    return context
 
 
 def _require_organization_access(
@@ -275,6 +274,22 @@ async def update_job_request(
                 f"Job request cannot be edited from "
                 f"status '{existing.status}'"
             ),
+        )
+
+    elevated_roles = {
+        "Employer Manager",
+        "HR Manager",
+        "Administrator",
+    }
+    if (
+        "Employer" in context.roles
+        and not context.roles.intersection(elevated_roles)
+        and str(existing.requested_by).strip().casefold()
+        != str(context.user_id).strip().casefold()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You can only edit job requests you submitted",
         )
 
     updated_request = JobRequest(
