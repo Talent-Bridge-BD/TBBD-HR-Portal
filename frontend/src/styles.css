@@ -9061,48 +9061,9 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
   }
 }
 
-/* EMPLOYER CARD - PRESERVE MOBILE BUTTON BEHAVIOUR */
-@media (max-width: 760px) {
-  .workplace-hub-card--purple .workplace-hub-card-main {
-    width: 100%;
-  }
-
-  .workplace-hub-card--purple .workplace-hub-card-content {
-    padding-bottom: 0;
-  }
-
-  .workplace-hub-card--purple .workplace-hub-card-actions {
-    position: static;
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: row;
-    justify-content: flex-start;
-    align-items: center;
-    width: 100%;
-    margin-top: 12px;
-    gap: 7px;
-  }
-
-  .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta {
-    position: static;
-    display: inline-flex;
-    flex: 1 1 0;
-    width: 0;
-    max-width: none;
-    min-width: 0;
-    height: 42px;
-    min-height: 42px;
-    margin: 0;
-    padding: 6px 4px;
-    font-size: 11px;
-  }
-}
-
 /* TBBD EMPLOYER MOBILE DESCRIPTION AND ACTION SPACING */
 @media (max-width: 760px) {
   .workplace-hub-card--purple {
-    height: 160px;
-    min-height: 160px;
     padding-top: 10px;
     padding-bottom: 10px;
     align-items: center;
@@ -9149,25 +9110,30 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
     line-height: 1.2;
   }
 
-  .workplace-hub-card--purple .workplace-hub-card-actions {
+  .workplace-hub-shell .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
     position: static;
     display: flex;
-    flex: 0 0 auto;
-    flex-direction: row;
-    justify-content: flex-start;
+    flex: 0 0 100%;
+    flex-direction: row !important;
+    flex-wrap: nowrap;
+    justify-content: stretch;
     align-items: center;
+    box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     margin-top: 8px;
     gap: 7px;
   }
 
-  .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta {
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta {
     position: static;
     display: inline-flex;
-    flex: 1 1 0;
-    width: 0;
-    max-width: none;
-    min-width: 0;
+    flex: 1 1 0 !important;
+    width: 0 !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
     height: 42px;
     min-height: 42px;
     margin: 0;
@@ -9204,80 +9170,6 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
    TBBD FOUR ACCESS CARDS - TYPOGRAPHY AND SPACING REFINEMENT
    Preserve existing card structure, colours, icons and routes.
    ========================================================= */
-
-/* Consistent desktop typography across all four cards */
-@media (min-width: 761px) {
-  .workplace-hub-shell .workplace-hub-card-content strong {
-    font-size: 20px;
-    font-weight: 750;
-    line-height: 1.2;
-    letter-spacing: -0.25px;
-  }
-
-  .workplace-hub-shell .workplace-hub-card-category {
-    font-size: 15px;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-
-  .workplace-hub-shell .workplace-hub-card-description {
-    font-size: 13px;
-    line-height: 1.45;
-    margin-top: 6px;
-    max-width: 38ch;
-  }
-}
-
-/* Consistent mobile typography and readable spacing */
-@media (max-width: 760px) {
-  .workplace-hub-shell .workplace-hub-card {
-    min-height: 168px;
-    box-sizing: border-box;
-  }
-
-  .workplace-hub-shell .workplace-hub-card-content {
-    min-width: 0;
-    gap: 4px;
-  }
-
-  .workplace-hub-shell .workplace-hub-card-content strong {
-    font-size: 16px;
-    font-weight: 750;
-    line-height: 1.2;
-    letter-spacing: -0.15px;
-  }
-
-  .workplace-hub-shell .workplace-hub-card-category {
-    font-size: 13px;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-
-  .workplace-hub-shell .workplace-hub-card-description {
-    margin-top: 3px;
-    font-size: 11.5px;
-    line-height: 1.35;
-    max-width: 36ch;
-    overflow-wrap: break-word;
-  }
-
-  /* Keep the Employer card's two actions readable and consistent */
-  .workplace-hub-shell .workplace-hub-card--purple
-  .workplace-hub-card-content {
-    gap: 4px;
-  }
-
-  .workplace-hub-shell .workplace-hub-card--purple
-  .workplace-hub-card-description {
-    margin-top: 3px;
-  }
-
-  .workplace-hub-shell .workplace-hub-card--purple
-  .workplace-hub-card-actions .workplace-hub-card-cta {
-    text-decoration: none !important;
-    line-height: 1.2;
-  }
-}
 
 /* Preserve the staff card's intentional two-line title */
 .workplace-hub-shell .workplace-hub-card--orange
@@ -9419,20 +9311,6 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
   }
 }
 
-/* Keep Employer action links free of underlines in every state */
-.workplace-hub-shell .workplace-hub-card--purple
-.workplace-hub-card-actions .workplace-hub-card-cta,
-.workplace-hub-shell .workplace-hub-card--purple
-.workplace-hub-card-actions .workplace-hub-card-cta:hover,
-.workplace-hub-shell .workplace-hub-card--purple
-.workplace-hub-card-actions .workplace-hub-card-cta:focus,
-.workplace-hub-shell .workplace-hub-card--purple
-.workplace-hub-card-actions .workplace-hub-card-cta:visited,
-.workplace-hub-shell .workplace-hub-card--purple
-.workplace-hub-card-actions .workplace-hub-card-cta:active {
-  text-decoration: none !important;
-}
-
 /* END TBBD FINAL FOUR-CARD REFINEMENT */
 
 /* =========================================================
@@ -9463,14 +9341,6 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
 }
 
 /* END TBBD FOUR-CARD BOTTOM SPACING ALIGNMENT - 2026-11-16 */
-
-/* TBBD FINAL EMPLOYER BUTTON BOTTOM INSET - 2026-11-16 */
-@media (min-width: 761px) {
-  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
-    margin-bottom: 8px;
-  }
-}
-/* END TBBD FINAL EMPLOYER BUTTON BOTTOM INSET */
 
 /* TBBD FINAL EMPLOYER DESKTOP BUTTON REFINEMENT - 2026-11-16 */
 @media (min-width: 761px) {
@@ -9733,3 +9603,97 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
   outline: 2px solid #0067B8;
   outline-offset: 2px;
 }
+
+/* FINAL EMPLOYER RESPONSIVE ACTION LAYOUT - ALL WIDTHS */
+
+.workplace-hub-shell .workplace-hub-card--purple
+.workplace-hub-card-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.workplace-hub-shell .workplace-hub-card--purple
+.workplace-hub-card-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 180px)) !important;
+  justify-content: end;
+  align-items: stretch;
+  width: 100% !important;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+  gap: 8px !important;
+  margin-top: auto;
+  box-sizing: border-box;
+}
+
+.workplace-hub-shell .workplace-hub-card--purple
+.workplace-hub-card-actions .workplace-hub-card-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto;
+  min-height: 48px;
+  margin: 0 !important;
+  padding: 8px clamp(4px, 1vw, 10px);
+  box-sizing: border-box;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-align: center;
+  font-size: clamp(10px, 2.8vw, 14px);
+  line-height: 1.25;
+}
+
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--purple {
+    height: auto !important;
+    min-height: 160px;
+    max-height: none !important;
+    overflow: visible;
+    box-sizing: border-box;
+  }
+
+  .workplace-hub-shell .workplace-hub-card--purple
+  .workplace-hub-card-actions {
+    margin-top: 8px !important;
+  }
+
+  .workplace-hub-shell .workplace-hub-card--purple
+  .workplace-hub-card-actions .workplace-hub-card-cta {
+    min-height: 42px;
+  }
+}
+
+/* END FINAL RESPONSIVE EMPLOYER CARD ALIGNMENT */
+
+/* EMPLOYER BUTTON HEIGHT ALIGNMENT */
+.workplace-hub-shell .workplace-hub-card--purple
+.workplace-hub-card-actions .workplace-hub-card-cta {
+  height: 48px;
+  min-height: 48px;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  line-height: 1.15;
+}
+
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--purple
+  .workplace-hub-card-actions .workplace-hub-card-cta {
+    height: 42px;
+    min-height: 42px;
+    padding: 3px 5px;
+    font-size: clamp(10px, 2.8vw, 13px);
+  }
+}
+/* END EMPLOYER BUTTON HEIGHT ALIGNMENT */

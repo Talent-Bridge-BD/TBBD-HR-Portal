@@ -177,7 +177,7 @@ export default function WorkplaceHub({
                       </div>
                       <div className="workplace-hub-card-actions">
                         <a
-                          className="workplace-hub-card-cta"
+                          className="workplace-hub-card-cta employer-signin-cta"
                           href={employerLoginUrl}
                         >
                           Employer Sign In <span aria-hidden="true">→</span>
