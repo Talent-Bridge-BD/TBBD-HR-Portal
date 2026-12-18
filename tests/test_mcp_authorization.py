@@ -27,7 +27,7 @@ def make_principal(role=None, tenant_id=ALLOWED_TENANT, groups=None):
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(main.app) as test_client:
+    with TestClient(main.app, base_url="https://portal.talentbridgebd.com") as test_client:
         yield test_client
 
 
