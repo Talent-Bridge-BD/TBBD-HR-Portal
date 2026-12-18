@@ -10,6 +10,7 @@ from api.employer_access_requests import (
 )
 
 import os
+import logging
 from fastapi import FastAPI
 ...
 from pathlib import Path
@@ -22,9 +23,12 @@ from fastapi.staticfiles import StaticFiles
 
 from services.authorization import (
     build_authorization_context,
+    build_authorization_context_from_principal,
+    has_any_role,
     is_global_administrator,
 )
 from services.local_auth import (
+    TBBD_TENANT_ID,
     TBBD_EXTERNAL_ID_TENANT_ID,
     TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID,
     TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
@@ -60,6 +64,7 @@ from api.administrator_notifications import (
 )
 
 app = FastAPI()
+logger = logging.getLogger(__name__)
 
 
 AZURE_OPENAI_ENDPOINT = os.environ.get(
@@ -807,11 +812,55 @@ Important rules:
 
 @app.post("/mcp")
 async def handle_mcp(request: Request):
+    # Authenticate before parsing or dispatching either MCP method.
+    principal = get_request_principal(request)
+    if not principal:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication is required.",
+        )
+
+    # Only identities from the TBBD workforce tenant are eligible.
+    if str(principal.get("tenant_id") or "").casefold() != (
+        TBBD_TENANT_ID.casefold()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="This identity is not authorized to use the workplace search.",
+        )
+
+    # External employer identities are explicitly outside this allowlist.
+    if is_employer_external_principal(principal):
+        raise HTTPException(
+            status_code=403,
+            detail="This identity is not authorized to use the workplace search.",
+        )
+
+    authorization_context = build_authorization_context_from_principal(
+        principal,
+        memberships=(),
+    )
+    if not has_any_role(
+        authorization_context,
+        {"Administrator", "HR Manager"},
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="This identity is not authorized to use the workplace search.",
+        )
+
+    request_id = 1
     try:
         body = await request.json()
+        if not isinstance(body, dict):
+            return {
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "error": "Invalid request.",
+            }
 
-        method = body.get("method")
         request_id = body.get("id", 1)
+        method = body.get("method")
 
         if method == "tools/list":
             return {
@@ -846,47 +895,50 @@ async def handle_mcp(request: Request):
 
         if method == "tools/call":
             params = body.get("params", {})
+            if not isinstance(params, dict):
+                params = {}
             arguments = params.get("arguments", {})
-            query = arguments.get("query", "").strip()
+            if not isinstance(arguments, dict):
+                arguments = {}
 
+            raw_query = arguments.get("query", "")
+            query = raw_query.strip() if isinstance(raw_query, str) else ""
             if not query:
                 return {
                     "jsonrpc": "2.0",
                     "id": request_id,
-                    "error": "Query is required",
+                    "error": "Query is required.",
                 }
 
             results = search_hr_documents(query)
             answer = generate_workplace_answer(query, results)
-
             return {
                 "jsonrpc": "2.0",
                 "id": request_id,
                 "result": {
                     "answer": answer,
-                    "content": results
+                    "content": results,
                 },
             }
 
         return {
             "jsonrpc": "2.0",
             "id": request_id,
-            "error": f"Unknown method: {method}",
+            "error": "Unknown method.",
         }
 
-    except requests.HTTPError as e:
+    except requests.HTTPError:
+        logger.exception("MCP Azure AI Search request failed.")
         return {
             "jsonrpc": "2.0",
-            "id": body.get("id", 1) if "body" in locals() else 1,
-            "error": f"Azure AI Search HTTP error: {str(e)}",
+            "id": request_id,
+            "error": "The workplace knowledge search is temporarily unavailable.",
         }
-
-    except Exception as e:
+    except Exception:
+        logger.exception("MCP request failed.")
         return {
             "jsonrpc": "2.0",
-            "id": body.get("id", 1) if "body" in locals() else 1,
-            "error": str(e),
+            "id": request_id,
+            "error": "The workplace assistant could not process this request.",
         }
-
-
 

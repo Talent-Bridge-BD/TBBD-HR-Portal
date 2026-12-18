@@ -5,13 +5,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 APP = ROOT / "frontend/src/App.jsx"
-COMPONENT = ROOT / "frontend/src/components/WorkplaceHub.jsx"
-CSS = ROOT / "frontend/src/styles/WorkplaceHub.css"
-MAIN = ROOT / "frontend/src/main.jsx"
-BANNER = ROOT / "frontend/src/assets/images/banner-hub.jpeg"
+COMPONENT = ROOT / "frontend/src/components/SignInLandingPage-v1-approved.jsx"
+CSS = ROOT / "frontend/src/styles/SignInLandingPage-v1-approved.css"
+BANNER = ROOT / "frontend/src/assets/images/signin-landing-banner.jpeg"
+LOGO = ROOT / "frontend/src/assets/branding/signin-landing-logo.png"
 
 APP_SOURCE = APP.read_text(encoding="utf-8")
-MAIN_SOURCE = MAIN.read_text(encoding="utf-8")
 SOURCE = COMPONENT.read_text(encoding="utf-8")
 STYLES = CSS.read_text(encoding="utf-8")
 
@@ -55,7 +54,7 @@ def test_workplace_hub_has_all_four_approved_access_cards():
             "candidateRegistrationUrl",
         ),
         "employer-access": (
-            "Employer Access Request",
+            "Employer Access Request & Sign In",
             "For Employers",
             "'/employer-access-request'",
         ),
@@ -72,9 +71,7 @@ def test_workplace_hub_has_all_four_approved_access_cards():
             SOURCE,
             re.DOTALL,
         )
-
         assert match, f"Access card {card_id} is missing"
-
         card = match.group(1)
         assert f"title: '{title}'" in card
         assert f"label: '{label}'" in card
@@ -84,25 +81,41 @@ def test_workplace_hub_has_all_four_approved_access_cards():
 def test_workplace_hub_cards_use_their_configured_destinations():
     assert "hubCards.map((card) =>" in SOURCE
     assert "href={card.href}" in SOURCE
-    assert 'className={`workplace-hub-card workplace-hub-card--${card.theme}`}' in SOURCE
+    assert (
+        'className={`workplace-hub-card workplace-hub-card--${card.theme}`}'
+        in SOURCE
+    )
+
+
+def test_employer_card_preserves_both_access_destinations():
+    assert "href={employerLoginUrl}" in SOURCE
+    assert "href={card.href}" in SOURCE
+    assert "'/employer-access-request'" in SOURCE
 
 
 def test_workplace_hub_authentication_gate_is_preserved():
     assert "if (!auth?.authenticated && !isCandidateMode)" in APP_SOURCE
+    assert (
+        "import WorkplaceHub from "
+        "'./components/SignInLandingPage-v1-approved'"
+    ) in APP_SOURCE
     assert "<WorkplaceHub" in APP_SOURCE
     assert "staffLoginUrl={STAFF_LOGIN_URL}" in APP_SOURCE
+    assert "employerLoginUrl={EMPLOYER_LOGIN_URL}" in APP_SOURCE
     assert "candidateLoginUrl={CANDIDATE_LOGIN_URL}" in APP_SOURCE
-    assert "candidateRegistrationUrl={CANDIDATE_REGISTRATION_URL}" in APP_SOURCE
+    assert (
+        "candidateRegistrationUrl={CANDIDATE_REGISTRATION_URL}" in APP_SOURCE
+    )
 
 
 def test_workplace_hub_design_assets_and_styles_are_present():
     assert BANNER.is_file(), "Approved Workplace Hub banner is missing"
+    assert LOGO.is_file(), "Approved Workplace Hub logo is missing"
     assert "workplaceHubBanner" in SOURCE
-    assert "import './styles/WorkplaceHub.css'" in MAIN_SOURCE
-
-    assert MAIN_SOURCE.index("import './styles.css'") < MAIN_SOURCE.index(
-        "import './styles/WorkplaceHub.css'"
-    ) < MAIN_SOURCE.index("import './index.css'")
+    assert "workplaceHubLogo" in SOURCE
+    assert (
+        "import '../styles/SignInLandingPage-v1-approved.css'" in SOURCE
+    )
     assert ".workplace-hub-shell" in STYLES
     assert ".workplace-hub-card" in STYLES
     assert ".workplace-hub-hero" in STYLES

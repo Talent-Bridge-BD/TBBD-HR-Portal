@@ -1,5 +1,6 @@
 import workplaceHubBanner from '../assets/images/signin-landing-banner.jpeg'
 import workplaceHubLogo from '../assets/branding/signin-landing-logo.png'
+import '../styles/SignInLandingPage-v1-approved.css'
 
 export default function WorkplaceHub({
   staffLoginUrl,
