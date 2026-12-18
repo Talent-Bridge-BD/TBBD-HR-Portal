@@ -2,7 +2,6 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
-from mcp import types
 
 import main
 import services.local_auth as local_auth
