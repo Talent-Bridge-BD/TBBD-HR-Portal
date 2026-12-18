@@ -489,7 +489,7 @@ def test_entra_principal_rejects_tokens_from_other_tenants(
         "oid": "test-workforce-object-id",
         "aud": local_auth.TBBD_CLIENT_ID,
         "iss": local_auth.ENTRA_ISSUER,
-        "groups": [],
+        "groups": ["2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"],
         "roles": [],
     }
 
@@ -514,3 +514,8 @@ def test_entra_principal_rejects_tokens_from_other_tenants(
 
     if expected_valid:
         assert principal["id"] == "test-workforce-object-id"
+        assert principal["tenant_id"] == local_auth.TBBD_TENANT_ID
+        assert principal["groups"] == [
+            "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
+        ]
+        assert principal["roles"] == []

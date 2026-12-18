@@ -13,6 +13,7 @@ from api.employer_access_requests import (
     public_router as public_employer_access_requests_router,
 )
 
+import logging
 import os
 from fastapi import FastAPI
 from pathlib import Path
@@ -25,9 +26,12 @@ from fastapi.staticfiles import StaticFiles
 
 from services.authorization import (
     build_authorization_context,
+    build_authorization_context_from_principal,
+    has_any_role,
     is_global_administrator,
 )
 from services.local_auth import (
+    TBBD_TENANT_ID,
     TBBD_EXTERNAL_ID_TENANT_ID,
     TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
     TBBD_EMPLOYER_EXTERNAL_ID_PROVIDER,
@@ -63,7 +67,10 @@ from api.administrator_notifications import (
     router as administrator_notifications_router
 )
 
-app = FastAPI()
+from services.mcp_server import asgi_app as mcp_asgi_app, lifespan as mcp_lifespan
+
+app = FastAPI(lifespan=mcp_lifespan)
+logger = logging.getLogger(__name__)
 
 
 AZURE_OPENAI_ENDPOINT = os.environ.get(
@@ -628,85 +635,5 @@ Important rules:
     return (answer or "").strip()
 
 
-@app.post("/mcp")
-async def handle_mcp(request: Request):
-    try:
-        body = await request.json()
+app.mount("/mcp", mcp_asgi_app)
 
-        method = body.get("method")
-        request_id = body.get("id", 1)
-
-        if method == "tools/list":
-            return {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "result": {
-                    "tools": [
-                        {
-                            "name": "Semantic_Hybrid_Search",
-                            "description": (
-                                "Search TBBD HR policy documents in "
-                                "Azure AI Search and return relevant "
-                                "policy sources and snippets."
-                            ),
-                            "input_schema": {
-                                "type": "object",
-                                "properties": {
-                                    "query": {
-                                        "type": "string",
-                                        "description": (
-                                            "The employee's HR-related "
-                                            "question to search for."
-                                        ),
-                                    }
-                                },
-                                "required": ["query"],
-                            },
-                        }
-                    ]
-                },
-            }
-
-        if method == "tools/call":
-            params = body.get("params", {})
-            arguments = params.get("arguments", {})
-            query = arguments.get("query", "").strip()
-
-            if not query:
-                return {
-                    "jsonrpc": "2.0",
-                    "id": request_id,
-                    "error": "Query is required",
-                }
-
-            results = search_hr_documents(query)
-            answer = generate_workplace_answer(query, results)
-
-            return {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "result": {
-                    "answer": answer,
-                    "content": results
-                },
-            }
-
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "error": f"Unknown method: {method}",
-        }
-
-    except requests.HTTPError as e:
-        return {
-            "jsonrpc": "2.0",
-            "id": body.get("id", 1) if "body" in locals() else 1,
-            "error": f"Azure AI Search HTTP error: {str(e)}",
-        }
-
-    except Exception as e:
-        return {
-            "jsonrpc": "2.0",
-            "id": body.get("id", 1) if "body" in locals() else 1,
-            "error": str(e),
-        }
