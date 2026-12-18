@@ -14,3 +14,5 @@ PyJWT[crypto]
 azure-communication-email==1.1.0
 
 reportlab>=5.1.3,<6.0
+
+mcp==2.3.0

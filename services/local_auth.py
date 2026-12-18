@@ -325,6 +325,7 @@ def _get_entra_principal(request: Request) -> Optional[dict]:
 
     principal = {
         "id": principal_id,
+        "tenant_id": claims.get("tid"),
         "email": email,
         "groups": groups,
         "roles": roles,
