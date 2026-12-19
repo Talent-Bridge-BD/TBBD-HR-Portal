@@ -24,9 +24,6 @@ export const employeeDashboard = {
     location: 'Office · Dhaka',
   },
 
-  tasks: {
-    pending: 2,
-  },
 
   notifications: [
     {

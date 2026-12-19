@@ -408,7 +408,6 @@ export default function Dashboard({ auth, onNavigate }) {
     attendance,
     leave,
     schedule,
-    tasks,
     notifications,
     applications,
     announcements,
@@ -921,17 +920,11 @@ export default function Dashboard({ auth, onNavigate }) {
             <DashboardCard title="My Tasks">
               <div className="workplace-summary-card">
                 <div>
-                  <strong>{tasks.pending}</strong>
-                  <span>Pending tasks</span>
-                  <small>Tasks that may need your attention</small>
+                  <p>Task management is not yet configured.</p>
+                  <small>
+                    Task information will appear here when this feature becomes available.
+                  </small>
                 </div>
-                <button
-                  className="card-link"
-                  type="button"
-                  onClick={() => onNavigate('My Tasks')}
-                >
-                  View tasks →
-                </button>
               </div>
             </DashboardCard>
 
