@@ -42,7 +42,7 @@ def parse_sse(response):
 
 def initialize_session(client):
     response = client.post(
-        "/mcp",
+        "/mcp/",
         headers={
             "Accept": "application/json, text/event-stream",
             "Content-Type": "application/json",
@@ -78,7 +78,7 @@ def initialize_session(client):
     }
 
     notification = client.post(
-        "/mcp",
+        "/mcp/",
         headers=headers,
         json={
             "jsonrpc": "2.0",
@@ -93,7 +93,7 @@ def mcp_request(client, principal, method, params=None):
     headers = initialize_session(client)
 
     response = client.post(
-        "/mcp",
+        "/mcp/",
         headers=headers,
         json={
             "jsonrpc": "2.0",
@@ -106,11 +106,23 @@ def mcp_request(client, principal, method, params=None):
     return response, parse_sse(response) if response.status_code == 200 else None
 
 
+def test_mcp_trailing_slash_route_does_not_redirect(client, monkeypatch):
+    monkeypatch.setattr(main, "get_request_principal", lambda request: None)
+
+    response = client.post(
+        "/mcp/",
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 401
+    assert "location" not in response.headers
+
 @pytest.mark.parametrize("method", ["tools/list", "tools/call"])
 def test_mcp_rejects_unauthenticated_requests(client, monkeypatch, method):
     monkeypatch.setattr(main, "get_request_principal", lambda request: None)
 
-    response = client.post("/mcp", json={"method": method})
+    response = client.post("/mcp/", json={"method": method})
 
     assert response.status_code == 401
 
@@ -127,7 +139,7 @@ def test_mcp_rejects_unauthorized_roles(client, monkeypatch, method, role):
         lambda request: make_principal(role),
     )
 
-    response = client.post("/mcp", json={"method": method})
+    response = client.post("/mcp/", json={"method": method})
 
     assert response.status_code == 403
 
@@ -142,7 +154,7 @@ def test_mcp_rejects_foreign_tenant(client, monkeypatch):
         ),
     )
 
-    response = client.post("/mcp", json={"method": "tools/list"})
+    response = client.post("/mcp/", json={"method": "tools/list"})
 
     assert response.status_code == 403
 
@@ -191,7 +203,7 @@ def test_mcp_session_rejects_identity_change_before_tool_call(
     current_principal[0] = make_principal("Employee")
 
     response = client.post(
-        "/mcp",
+        "/mcp/",
         headers=headers,
         json={
             "jsonrpc": "2.0",
@@ -413,6 +425,6 @@ def test_mcp_rejects_configured_employer_external_identity(
         unexpected_search,
     )
 
-    response = client.post("/mcp", json={"method": "tools/list"})
+    response = client.post("/mcp/", json={"method": "tools/list"})
 
     assert response.status_code == 403

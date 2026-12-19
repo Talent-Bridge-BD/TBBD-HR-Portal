@@ -1,19 +1,146 @@
 import { useEffect, useState } from 'react'
 import workplaceAssistantLogo from '../assets/branding/TBBD Workplace Assistant.png'
 
-function cleanSnippet(snippet = '') {
-  return snippet
-    .replace(/^```text\s*/i, '')
-    .replace(/```\s*$/i, '')
-    .replace(/\r/g, '')
-    .trim()
-}
+const MCP_PROTOCOL_VERSION = '2025-11-25'
 
 function getSourceName(document = '') {
   return document
     .replace(/\.(txt|pdf)$/i, '')
     .replace(/^TBBD\s+/i, 'TBBD ')
     .trim()
+}
+
+function parseMcpSse(responseText) {
+  const dataLines = responseText
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trimStart())
+
+  if (dataLines.length === 0) {
+    throw new Error('The assistant returned an invalid MCP response.')
+  }
+
+  try {
+    return JSON.parse(dataLines.join('\n'))
+  } catch {
+    throw new Error('The assistant returned an unreadable MCP response.')
+  }
+}
+
+async function sendMcpRequest(message, sessionHeaders = {}) {
+  const response = await fetch('/mcp/', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json, text/event-stream',
+      'Content-Type': 'application/json',
+      ...sessionHeaders,
+    },
+    body: JSON.stringify(message),
+  })
+
+  if (response.status === 202) {
+    return {
+      payload: null,
+      sessionId: response.headers.get('Mcp-Session-Id'),
+    }
+  }
+
+  const responseText = await response.text()
+
+  if (!response.ok) {
+    throw new Error(`Assistant request failed (${response.status})`)
+  }
+
+  return {
+    payload: parseMcpSse(responseText),
+    sessionId: response.headers.get('Mcp-Session-Id'),
+  }
+}
+
+async function searchWorkplaceKnowledge(query) {
+  const initialization = await sendMcpRequest({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: {
+        name: 'TBBD-Workplace-Assistant',
+        version: '1.0.0',
+      },
+    },
+  })
+
+  const sessionId = initialization.sessionId
+  const negotiatedVersion =
+    initialization.payload?.result?.protocolVersion
+
+  if (!sessionId || !negotiatedVersion) {
+    throw new Error('The assistant could not establish an MCP session.')
+  }
+
+  const sessionHeaders = {
+    'MCP-Protocol-Version': negotiatedVersion,
+    'Mcp-Session-Id': sessionId,
+  }
+
+  await sendMcpRequest(
+    {
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    },
+    sessionHeaders,
+  )
+
+  const toolResponse = await sendMcpRequest(
+    {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: {
+        name: 'Semantic_Hybrid_Search',
+        arguments: { query },
+      },
+    },
+    sessionHeaders,
+  )
+
+  const result = toolResponse.payload?.result
+
+  if (!result || result.isError) {
+    const message = result?.content
+      ?.filter((item) => typeof item?.text === 'string')
+      .map((item) => item.text)
+      .join('\n')
+
+    throw new Error(message || 'The assistant could not complete the search.')
+  }
+
+  const structuredContent = result.structuredContent || {}
+  const textContent = Array.isArray(result.content)
+    ? result.content
+        .filter((item) => typeof item?.text === 'string')
+        .map((item) => item.text.trim())
+        .filter(Boolean)
+    : []
+
+  const answer =
+    typeof structuredContent.answer === 'string'
+      ? structuredContent.answer.trim()
+      : textContent.join('\n\n')
+
+  if (!answer) {
+    throw new Error('No relevant workplace policy information was found.')
+  }
+
+  const documents = Array.isArray(structuredContent.sources)
+    ? structuredContent.sources
+        .map((source) => source?.document)
+        .filter((document) => typeof document === 'string' && document.trim())
+    : []
+
+  return { answer, documents }
 }
 
 export default function WorkplaceAssistant({ initialQuestion = '' }) {
@@ -39,69 +166,24 @@ export default function WorkplaceAssistant({ initialQuestion = '' }) {
     setSources([])
 
     try {
-      const response = await fetch('/mcp', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: Date.now(),
-          method: 'tools/call',
-          params: {
-            name: 'Semantic_Hybrid_Search',
-            arguments: {
-              query,
-            },
-          },
-        }),
-      })
+      const result = await searchWorkplaceKnowledge(query)
 
-      if (!response.ok) {
-        throw new Error(`Assistant request failed (${response.status})`)
-      }
+      setAnswer(result.answer)
 
-      const data = await response.json()
-      const content = data?.result?.content
-
-      if (!Array.isArray(content) || content.length === 0) {
-        throw new Error('The assistant returned no results.')
-      }
-
-      const results = content
-        .filter((item) => item?.snippet)
-        .map((item) => ({
-          document: item.document || 'TBBD HR Policy',
-          snippet: cleanSnippet(item.snippet),
-          score: item.score,
-        }))
-
-      if (results.length === 0) {
-        throw new Error('No relevant workplace policy information was found.')
-      }
-
-      setAnswer(
-        data?.result?.answer?.trim() || results[0].snippet
-      )
-
-      const uniqueSources = []
-      const seen = new Set()
-
-      for (const result of results) {
-        const name = getSourceName(result.document)
-
-        if (!seen.has(name)) {
-          seen.add(name)
-          uniqueSources.push(name)
-        }
-      }
+      const uniqueSources = [
+        ...new Set(
+          result.documents
+            .map(getSourceName)
+            .filter(Boolean),
+        ),
+      ]
 
       setSources(uniqueSources)
     } catch (requestError) {
       setError(
         requestError instanceof Error
           ? requestError.message
-          : 'Unable to contact the Workplace Assistant.'
+          : 'Unable to contact the Workplace Assistant.',
       )
     } finally {
       setLoading(false)
