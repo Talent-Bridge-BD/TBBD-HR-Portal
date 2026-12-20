@@ -139,3 +139,61 @@ def test_employer_membership_does_not_grant_employer_manager_role():
     assert "Employer Manager" not in context.roles
     assert context.organization_ids == frozenset({organization_id})
     assert not context.is_global_administrator
+
+
+def test_active_employee_membership_grants_only_employee_organization_scope():
+    user_id = "employee-user-001"
+    organization_id = "employee-org-001"
+    membership = SimpleNamespace(
+        user_id=user_id,
+        organization_id=organization_id,
+        role="Employee",
+        status="active",
+    )
+
+    context = build_authorization_context(
+        user_id=user_id,
+        roles=set(),
+        memberships=[membership],
+    )
+
+    assert context.roles == frozenset({"Employee"})
+    assert context.organization_ids == frozenset({organization_id})
+    assert not context.is_global_administrator
+
+
+def test_inactive_employee_membership_grants_no_employee_access():
+    membership = SimpleNamespace(
+        user_id="employee-user-002",
+        organization_id="employee-org-002",
+        role="Employee",
+        status="inactive",
+    )
+
+    context = build_authorization_context(
+        user_id="employee-user-002",
+        roles=set(),
+        memberships=[membership],
+    )
+
+    assert "Employee" not in context.roles
+    assert context.organization_ids == frozenset()
+
+
+def test_another_users_employee_membership_grants_no_access():
+    membership = SimpleNamespace(
+        user_id="different-employee",
+        organization_id="employee-org-003",
+        role="Employee",
+        status="active",
+    )
+
+    context = build_authorization_context(
+        user_id="employee-user-003",
+        roles=set(),
+        memberships=[membership],
+    )
+
+    assert "Employee" not in context.roles
+    assert context.organization_ids == frozenset()
+    assert not context.is_global_administrator

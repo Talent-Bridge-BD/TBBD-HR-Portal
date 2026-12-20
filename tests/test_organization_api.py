@@ -479,3 +479,33 @@ def test_administrator_top_level_role_can_list_organizations(monkeypatch):
     assert response.status_code == 200
     assert len(response.json()["organizations"]) == 1
     assert response.json()["organizations"][0]["id"] == ORG_ID
+def test_administrator_can_create_employee_membership(monkeypatch):
+    import api.organization as organization_api
+
+    repository = make_repository()
+    monkeypatch.setattr(
+        organization_api,
+        "_organization_repository",
+        repository,
+    )
+    monkeypatch.setattr(
+        organization_api._audit_log_repository,
+        "create_log",
+        lambda **kwargs: None,
+    )
+
+    employee_id = "employee-001"
+    response = TestClient(app).post(
+        f"/api/organizations/{ORG_ID}/members",
+        headers=admin_headers(),
+        json={
+            "user_id": employee_id,
+            "role": "Employee",
+        },
+    )
+
+    assert response.status_code == 201
+    membership = response.json()["membership"]
+    assert membership["user_id"] == employee_id
+    assert membership["role"] == "Employee"
+    assert membership["status"] == "active"

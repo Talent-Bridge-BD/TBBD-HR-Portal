@@ -127,6 +127,7 @@ async def add_organization_member(
         "Administrator",
         "HR Manager",
         "Employer Manager",
+        "Employee",
         "Candidate",
     }
     if role not in allowed_roles:
