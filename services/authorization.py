@@ -23,6 +23,7 @@ AUTHORIZATION_ROLES = frozenset({
     "HR Manager",
     "Employer Manager",
     "Employer",
+    "Employee",
     "Candidate",
 })
 
@@ -120,7 +121,11 @@ def build_authorization_context(
         membership_role = normalize_role(
             getattr(membership, "role", "")
         )
-        if membership_role in {"Employer", "Employer Manager"}:
+        if membership_role in {
+            "Employee",
+            "Employer",
+            "Employer Manager",
+        }:
             normalized_roles.add(membership_role)
 
     normalized_roles = frozenset(normalized_roles)
@@ -131,7 +136,12 @@ def build_authorization_context(
         if (
             getattr(membership, "organization_id", None)
             and normalize_role(getattr(membership, "role", ""))
-            in {"HR Manager", "Employer Manager", "Employer"}
+            in {
+                "Employee",
+                "HR Manager",
+                "Employer Manager",
+                "Employer",
+            }
             and normalize_role(getattr(membership, "role", ""))
             in normalized_roles
         )

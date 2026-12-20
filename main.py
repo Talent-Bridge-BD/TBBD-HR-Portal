@@ -62,6 +62,7 @@ from api.hiring import router as hiring_router
 from api.user_profile import router as user_profile_router
 from api.recruitment_pipeline import router as recruitment_pipeline_router
 from api.organization import router as organization_router
+from api.tasks import router as tasks_router
 from api.notifications import router as notifications_router
 from api.administrator_notifications import (
     router as administrator_notifications_router
@@ -115,6 +116,7 @@ app.include_router(hiring_router)
 app.include_router(user_profile_router)
 app.include_router(recruitment_pipeline_router)
 app.include_router(organization_router)
+app.include_router(tasks_router)
 app.include_router(notifications_router)
 app.include_router(administrator_candidate_approvals_router)
 app.include_router(administrator_candidate_roles_router)
