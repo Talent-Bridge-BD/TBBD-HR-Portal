@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { authenticatedFetch } from '../utils/auth'
 import workplaceAssistantLogo from '../assets/branding/TBBD Workplace Assistant.png'
 
 function cleanSnippet(snippet = '') {
@@ -39,7 +40,7 @@ export default function WorkplaceAssistant({ initialQuestion = '' }) {
     setSources([])
 
     try {
-      const response = await fetch('/mcp', {
+      const response = await authenticatedFetch('/mcp', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
