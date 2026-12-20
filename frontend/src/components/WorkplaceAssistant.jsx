@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { authenticatedFetch } from '../utils/auth'
 import workplaceAssistantLogo from '../assets/branding/TBBD Workplace Assistant.png'
 
 const MCP_PROTOCOL_VERSION = '2025-11-25'
@@ -28,7 +29,7 @@ function parseMcpSse(responseText) {
 }
 
 async function sendMcpRequest(message, sessionHeaders = {}) {
-  const response = await fetch('/mcp/', {
+  const response = await authenticatedFetch('/mcp/', {
     method: 'POST',
     headers: {
       Accept: 'application/json, text/event-stream',
