@@ -1295,3 +1295,213 @@
     top: -4px;
   }
 }
+
+
+/* FINAL MOBILE EMPLOYER BUTTON FIX - TWO COLUMNS, SINGLE-LINE LABELS */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0;
+    box-sizing: border-box;
+    transform: translateY(5px);
+  }
+
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    padding: 3px 2px;
+    box-sizing: border-box;
+    transform: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+    font-size: clamp(8px, 2.5vw, 10px);
+    line-height: 1.1;
+    text-align: center;
+  }
+}
+/* END FINAL MOBILE EMPLOYER BUTTON FIX */
+
+
+/* TBBD Workplace Hub - consolidated mobile alignment */
+@media (max-width: 760px) {
+  /* Keep card descriptions on a consistent baseline */
+  .workplace-hub-shell .workplace-hub-card-description {
+    position: static;
+    top: auto;
+  }
+
+  /* Preserve the approved two-column employer actions */
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0;
+    transform: translateY(5px);
+    box-sizing: border-box;
+  }
+
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100% !important;
+    min-width: 0;
+    max-width: 100% !important;
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    padding: 3px 2px;
+    box-sizing: border-box;
+    transform: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+    font-size: clamp(8px, 2.5vw, 10px);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  /* Keep the approved mobile card height */
+  .workplace-hub-shell .workplace-hub-grid {
+    grid-auto-rows: 155px !important;
+  }
+
+  .workplace-hub-shell .workplace-hub-grid > .workplace-hub-card {
+    height: 155px !important;
+    min-height: 155px !important;
+    max-height: 155px !important;
+    box-sizing: border-box;
+  }
+}
+
+/* Preserve desktop employer action position and 170px card height */
+@media (min-width: 761px) {
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    transform: translateY(10px);
+  }
+
+  .workplace-hub-shell .workplace-hub-grid {
+    grid-auto-rows: 170px;
+  }
+
+  .workplace-hub-shell .workplace-hub-grid > .workplace-hub-card {
+    height: 170px;
+  }
+}
+
+/* FINAL CARD TEXT SPACING - EQUAL 6PX GAPS */
+.workplace-hub-shell .workplace-hub-card-content {
+  gap: 6px;
+}
+
+.workplace-hub-shell .workplace-hub-card-title,
+.workplace-hub-shell .workplace-hub-label {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+/* END FINAL CARD TEXT SPACING */
+
+/* FINAL MOBILE POSITION - NEW CANDIDATE AND STAFF ACTIONS */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--green > .workplace-hub-card-cta,
+  .workplace-hub-shell .workplace-hub-card--orange > .workplace-hub-card-cta {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+    align-self: end;
+    width: max-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
+}
+/* END FINAL MOBILE POSITION */
+
+/* FINAL EMPLOYER MOBILE TEXT SPACING */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-description {
+    position: static !important;
+    top: auto !important;
+  }
+}
+/* END EMPLOYER MOBILE TEXT SPACING */
+
+/* FINAL APPROVED HERO HEIGHTS - DESKTOP 180PX MOBILE 145PX */
+@media (min-width: 761px) {
+  .workplace-hub-shell .workplace-hub-hero {
+    height: 180px !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-hero {
+    height: 145px !important;
+  }
+}
+/* END FINAL APPROVED HERO HEIGHTS */
+
+/* FINAL APPROVED HUB SPACING - BUTTONS AND HEADER */
+
+/* Desktop: 16px header-to-banner, 16px button-bottom, 12px right */
+@media (min-width: 761px) {
+  .workplace-hub-shell .workplace-hub-main {
+    padding-top: 16px !important;
+  }
+
+  .workplace-hub-shell .workplace-hub-card {
+    padding-right: 12px !important;
+    padding-bottom: 16px !important;
+  }
+
+  .workplace-hub-shell .workplace-hub-card-cta,
+  .workplace-hub-shell .workplace-hub-card-actions {
+    align-self: end;
+  }
+
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    transform: none !important;
+  }
+}
+
+/* Mobile: 12px header-to-banner, 14px button-bottom, 12px right */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-main {
+    padding-top: 12px !important;
+  }
+
+  .workplace-hub-shell .workplace-hub-card {
+    padding-right: 12px !important;
+    padding-bottom: 14px !important;
+  }
+
+  .workplace-hub-shell .workplace-hub-card-cta,
+  .workplace-hub-shell .workplace-hub-card-actions {
+    align-self: end;
+  }
+
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    transform: none !important;
+  }
+}
+
+/* END FINAL APPROVED HUB SPACING */

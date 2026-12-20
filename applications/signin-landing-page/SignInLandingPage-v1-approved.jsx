@@ -37,7 +37,7 @@ export default function WorkplaceHub({
       id: 'employer-access',
       title: 'Employer Access Request & Sign In',
       label: 'For Employers',
-      description: 'Request access & manage workforce.',
+      description: 'Request Access & Manage Workforce',
       href: '/employer-access-request',
       icon: 'employer',
       theme: 'purple',
@@ -88,7 +88,7 @@ export default function WorkplaceHub({
               <span className="workplace-hub-hero-subtitle-secondary">All in One Place</span>
             </h2>
             <span className="workplace-hub-hero-accent" />
-            
+
           </div>
         </section>
 
