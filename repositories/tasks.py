@@ -4,7 +4,7 @@ import os
 import struct
 import uuid
 from abc import ABC, abstractmethod
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pyodbc
 from azure.identity import AzureCliCredential, DefaultAzureCredential
