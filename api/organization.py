@@ -174,6 +174,7 @@ async def add_organization_member(
         "Administrator",
         "HR Manager",
         "Employer Manager",
+        "Employee",
         "Candidate",
     }
 
