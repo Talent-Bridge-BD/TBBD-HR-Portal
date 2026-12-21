@@ -110,14 +110,6 @@ function formatCalendarTime(value) {
   }).format(date)
 }
 
-function getInterviewCandidateLabel(interview) {
-  const name = [
-    interview.candidate_first_name,
-    interview.candidate_last_name,
-  ].filter(Boolean).join(' ')
-
-  return name || interview.candidate_email || 'Candidate'
-}
 
 export default function Dashboard({ auth, onNavigate }) {
   const isAdministrator = auth?.roles?.includes('Administrator')
@@ -304,14 +296,9 @@ export default function Dashboard({ auth, onNavigate }) {
       try {
         const organizationId = encodeURIComponent(selectedOrganizationId)
 
-        const [interviewsResponse, testsResponse] = await Promise.all([
-          authenticatedFetch(
-            `/api/interviews?organization_id=${organizationId}`
-          ),
-          authenticatedFetch(
-            `/api/trade-tests?organization_id=${organizationId}`
-          ),
-        ])
+        const interviewsResponse = await authenticatedFetch(
+          `/api/interviews?organization_id=${organizationId}`
+        )
 
         if (!interviewsResponse.ok) {
           throw new Error(
@@ -319,20 +306,11 @@ export default function Dashboard({ auth, onNavigate }) {
           )
         }
 
-        if (!testsResponse.ok) {
-          throw new Error(
-            `Unable to load trade tests (${testsResponse.status}).`
-          )
-        }
-
-        const [interviewsData, testsData] = await Promise.all([
-          interviewsResponse.json(),
-          testsResponse.json(),
-        ])
+        const interviewsData = await interviewsResponse.json()
 
         const now = Date.now()
 
-        const interviews = (Array.isArray(interviewsData?.interviews)
+        const events = (Array.isArray(interviewsData?.interviews)
           ? interviewsData.interviews
           : [])
           .filter((item) => {
@@ -347,40 +325,16 @@ export default function Dashboard({ auth, onNavigate }) {
           })
           .map((item) => ({
             id: `interview-${item.id}`,
-            type: 'Interview',
             scheduledAt: item.scheduled_start,
-            title: `Interview · ${item.job_title || 'Recruitment interview'}`,
-            detail: getInterviewCandidateLabel(item),
+            title: item.job_title || 'Recruitment interview',
+            detail: item.interview_type || 'Interview',
             destination: 'Recruitment Interviews',
           }))
-
-        const tests = (Array.isArray(testsData?.trade_tests)
-          ? testsData.trade_tests
-          : [])
-          .filter((item) => {
-            const date = new Date(item.scheduled_at).getTime()
-            const status = String(item.status || '').toLowerCase()
-
-            return (
-              Number.isFinite(date) &&
-              date >= now &&
-              status === 'scheduled'
-            )
-          })
-          .map((item) => ({
-            id: `trade-test-${item.id}`,
-            type: 'Trade test',
-            scheduledAt: item.scheduled_at,
-            title: `Trade test · ${item.test_type || 'Assessment'}`,
-            detail: item.location || item.assessor_name || 'Scheduled assessment',
-            destination: 'Recruitment Trade Tests',
-          }))
-
-        const events = [...interviews, ...tests].sort(
-          (a, b) =>
-            new Date(a.scheduledAt).getTime() -
-            new Date(b.scheduledAt).getTime()
-        )
+          .sort(
+            (a, b) =>
+              new Date(a.scheduledAt).getTime() -
+              new Date(b.scheduledAt).getTime()
+          )
 
         if (!cancelled) setCalendarEvents(events)
       } catch (error) {
@@ -471,7 +425,7 @@ export default function Dashboard({ auth, onNavigate }) {
       ) : (isAdministrator || isHRManager) && calendarLoading ? (
         <div className="workplace-empty-card">
           <strong>Loading upcoming events…</strong>
-          <p>Retrieving scheduled interviews and trade tests.</p>
+          <p>Retrieving scheduled interviews.</p>
         </div>
       ) : calendarError ? (
         <div className="workplace-empty-card" role="alert">
@@ -503,7 +457,7 @@ export default function Dashboard({ auth, onNavigate }) {
         <div className="workplace-empty-card">
           <span className="workplace-empty-icon">◷</span>
           <strong>No upcoming events</strong>
-          <p>Scheduled interviews and trade tests will appear here.</p>
+          <p>Scheduled interviews will appear here.</p>
         </div>
       ) : (
         calendarEvents.slice(0, 5).map((event) => (
