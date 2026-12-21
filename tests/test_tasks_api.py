@@ -420,3 +420,24 @@ def test_employee_cannot_read_assignee_roster(client):
         "/api/tasks/assignees?organization_id=11111111-1111-4111-8111-111111111111"
     )
     assert response.status_code == 403
+
+
+def test_administrator_can_read_assignee_roster_for_active_org(client):
+    http, state, _, _, _ = client
+    state["context"] = AuthorizationContext(
+        user_id="admin-1",
+        roles=frozenset({"Administrator"}),
+        organization_ids=frozenset(),
+        is_global_administrator=True,
+    )
+    response = http.get(
+        "/api/tasks/assignees?organization_id=22222222-2222-4222-8222-222222222222"
+    )
+    assert response.status_code == 200
+    assert response.json() == [{"user_id": "employee-2"}]
+
+
+def test_assignee_roster_rejects_invalid_organization_id(client):
+    http, _, _, _, _ = client
+    response = http.get("/api/tasks/assignees?organization_id=not-a-uuid")
+    assert response.status_code == 400
