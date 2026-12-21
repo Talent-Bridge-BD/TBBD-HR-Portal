@@ -296,7 +296,7 @@ END;
     IF EXISTS (
         SELECT 1
         FROM (VALUES
-            (N'CK_employee_tasks_title', N'len(ltrim(rtrim(title)))between1and200'),
+            (N'CK_employee_tasks_title', N'lenltrimrtrimtitlebetween1and200'),
             (N'CK_employee_tasks_status', N'statusinn''pending'',n''in_progress'',n''completed'',n''cancelled'''),
             (N'CK_employee_tasks_priority', N'priorityinn''low'',n''normal'',n''high'',n''urgent'''),
             (N'CK_employee_tasks_completed_at', N'status=n''completed''andcompleted_atisnotnullorstatus<>n''completed''andcompleted_atisnull')
