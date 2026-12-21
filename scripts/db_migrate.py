@@ -283,7 +283,6 @@ def validate_ledger(cursor) -> None:
         JOIN sys.index_columns AS ic
           ON ic.object_id = kc.parent_object_id
          AND ic.index_id = kc.unique_index_id
-         AND ic.key_ordinal = 1
         JOIN sys.columns AS c
           ON c.object_id = ic.object_id
          AND c.column_id = ic.column_id
@@ -305,7 +304,6 @@ def validate_ledger(cursor) -> None:
         JOIN sys.index_columns AS ic
           ON ic.object_id = i.object_id
          AND ic.index_id = i.index_id
-         AND ic.key_ordinal = 1
         JOIN sys.columns AS c
           ON c.object_id = ic.object_id
          AND c.column_id = ic.column_id
