@@ -436,6 +436,38 @@ def list_tasks(request: Request):
 
 
 
+@router.get("/assignees")
+def list_task_assignees(organization_id: str, request: Request):
+    """Return the minimum employee identity data needed for task assignment."""
+    context = _get_authorization_context(request)
+    try:
+        organization_id = str(uuid.UUID(organization_id.strip()))
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(status_code=400, detail="organization_id must be a valid UUID")
+
+    if is_global_administrator(context):
+        active_ids = {
+            str(getattr(item, "id", "")).casefold()
+            for item in _organization_repository.list_active_organizations()
+            if getattr(item, "id", None)
+        }
+        if organization_id.casefold() not in active_ids:
+            raise HTTPException(status_code=404, detail="Organization not found")
+    elif organization_id.casefold() not in {
+        value.casefold() for value in _hr_manager_organization_ids(context)
+    }:
+        raise HTTPException(status_code=403, detail="User is not authorized for this organization")
+
+    members = _organization_repository.list_members(organization_id)
+    return [
+        {"user_id": str(item.user_id)}
+        for item in members
+        if str(getattr(item, "status", "")).casefold() == "active"
+        and str(getattr(item, "role", "")).casefold() == "employee"
+        and getattr(item, "user_id", None)
+    ]
+
+
 @router.get("/{task_id}")
 
 def get_task(task_id: str, request: Request):
