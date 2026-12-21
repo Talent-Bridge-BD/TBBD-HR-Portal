@@ -283,6 +283,7 @@ def validate_ledger(cursor) -> None:
         JOIN sys.index_columns AS ic
           ON ic.object_id = kc.parent_object_id
          AND ic.index_id = kc.unique_index_id
+         AND ic.key_ordinal > 0
         JOIN sys.columns AS c
           ON c.object_id = ic.object_id
          AND c.column_id = ic.column_id
@@ -290,7 +291,7 @@ def validate_ledger(cursor) -> None:
           AND kc.type = 'PK'
         """
     )
-    primary_keys = cursor.fetchall()
+    primary_keys = [(row[0], row[1]) for row in cursor.fetchall()]
     if primary_keys != [("PK_schema_migrations", "migration_id")]:
         raise MigrationError(
             "Existing migration ledger must have the expected "
@@ -304,6 +305,7 @@ def validate_ledger(cursor) -> None:
         JOIN sys.index_columns AS ic
           ON ic.object_id = i.object_id
          AND ic.index_id = i.index_id
+         AND ic.key_ordinal > 0
         JOIN sys.columns AS c
           ON c.object_id = ic.object_id
          AND c.column_id = ic.column_id
@@ -312,7 +314,7 @@ def validate_ledger(cursor) -> None:
           AND i.is_primary_key = 0
         """
     )
-    unique_indexes = cursor.fetchall()
+    unique_indexes = [(row[0], row[1]) for row in cursor.fetchall()]
     if ("UQ_schema_migrations_filename", "filename") not in unique_indexes:
         raise MigrationError(
             "Existing migration ledger must have the expected "
