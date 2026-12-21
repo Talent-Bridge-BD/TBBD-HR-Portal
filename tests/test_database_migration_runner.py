@@ -198,3 +198,75 @@ def test_approved_migration_is_bound_to_target_database():
         db_migrate.require_approved(
             unscoped, "a" * 64, "tbbd-hr-db-integration"
         )
+
+
+def test_validate_ledger_rejects_missing_or_incompatible_columns():
+    class FakeCursor:
+        def __init__(self):
+            self.calls = 0
+
+        def execute(self, _statement):
+            self.calls += 1
+            return self
+
+        def fetchall(self):
+            if self.calls == 1:
+                return [
+                    ("migration_id", "nvarchar", 400, False),
+                    ("filename", "nvarchar", 520, False),
+                    ("checksum_sha256", "char", 64, False),
+                    ("applied_at_utc", "datetime2", 8, False),
+                    ("applied_by", "nvarchar", 512, False),
+                    ("database_name", "nvarchar", 256, False),
+                    ("server_name", "nvarchar", 512, False),
+                ]
+            if self.calls == 2:
+                return [("PK_schema_migrations", "migration_id")]
+            return [("UQ_schema_migrations_filename", "filename")]
+
+    db_migrate.validate_ledger(FakeCursor())
+
+    class IncompatibleCursor(FakeCursor):
+        def fetchall(self):
+            if self.calls == 1:
+                return [
+                    ("migration_id", "nvarchar", 200, False),
+                    ("filename", "nvarchar", 520, False),
+                    ("checksum_sha256", "char", 64, False),
+                    ("applied_at_utc", "datetime2", 8, False),
+                    ("applied_by", "nvarchar", 512, False),
+                    ("database_name", "nvarchar", 256, False),
+                    ("server_name", "nvarchar", 512, False),
+                ]
+            return super().fetchall()
+
+    with pytest.raises(db_migrate.MigrationError, match="incompatible definitions"):
+        db_migrate.validate_ledger(IncompatibleCursor())
+
+
+def test_validate_ledger_rejects_wrong_primary_key():
+    class FakeCursor:
+        def __init__(self):
+            self.calls = 0
+
+        def execute(self, _statement):
+            self.calls += 1
+            return self
+
+        def fetchall(self):
+            if self.calls == 1:
+                return [
+                    ("migration_id", "nvarchar", 400, False),
+                    ("filename", "nvarchar", 520, False),
+                    ("checksum_sha256", "char", 64, False),
+                    ("applied_at_utc", "datetime2", 8, False),
+                    ("applied_by", "nvarchar", 512, False),
+                    ("database_name", "nvarchar", 256, False),
+                    ("server_name", "nvarchar", 512, False),
+                ]
+            if self.calls == 2:
+                return [("PK_wrong", "filename")]
+            return [("UQ_schema_migrations_filename", "filename")]
+
+    with pytest.raises(db_migrate.MigrationError, match="primary key"):
+        db_migrate.validate_ledger(FakeCursor())

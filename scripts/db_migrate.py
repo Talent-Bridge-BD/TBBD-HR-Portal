@@ -236,18 +236,90 @@ def ledger_exists(cursor) -> bool:
 def validate_ledger(cursor) -> None:
     cursor.execute(
         """
-        SELECT name
-        FROM sys.columns
-        WHERE object_id = OBJECT_ID(N'dbo.schema_migrations')
+        SELECT
+            c.name,
+            TYPE_NAME(c.user_type_id),
+            c.max_length,
+            c.is_nullable
+        FROM sys.columns AS c
+        WHERE c.object_id = OBJECT_ID(N'dbo.schema_migrations')
         """
     )
-    columns = {row[0] for row in cursor.fetchall()}
-    missing = EXPECTED_LEDGER_COLUMNS - columns
+    actual = {
+        row[0]: (row[1], row[2], bool(row[3]))
+        for row in cursor.fetchall()
+    }
+    expected = {
+        "migration_id": ("nvarchar", 400, False),
+        "filename": ("nvarchar", 520, False),
+        "checksum_sha256": ("char", 64, False),
+        "applied_at_utc": ("datetime2", 8, False),
+        "applied_by": ("nvarchar", 512, False),
+        "database_name": ("nvarchar", 256, False),
+        "server_name": ("nvarchar", 512, False),
+    }
+    missing = EXPECTED_LEDGER_COLUMNS - set(actual)
+    mismatched = {
+        name: (expected[name], actual.get(name))
+        for name in EXPECTED_LEDGER_COLUMNS & set(actual)
+        if actual[name] != expected[name]
+    }
 
-    if missing:
+    if missing or mismatched:
+        details = []
+        if missing:
+            details.append(f"missing columns: {', '.join(sorted(missing))}")
+        if mismatched:
+            details.append(f"incompatible definitions: {mismatched}")
         raise MigrationError(
-            "Existing migration ledger has an unexpected schema. "
-            f"Missing columns: {', '.join(sorted(missing))}"
+            "Existing migration ledger has an unexpected schema; "
+            + "; ".join(details)
+        )
+
+    cursor.execute(
+        """
+        SELECT kc.name, c.name
+        FROM sys.key_constraints AS kc
+        JOIN sys.index_columns AS ic
+          ON ic.object_id = kc.parent_object_id
+         AND ic.index_id = kc.unique_index_id
+         AND ic.key_ordinal > 0
+        JOIN sys.columns AS c
+          ON c.object_id = ic.object_id
+         AND c.column_id = ic.column_id
+        WHERE kc.parent_object_id = OBJECT_ID(N'dbo.schema_migrations')
+          AND kc.type = 'PK'
+        """
+    )
+    primary_keys = [(row[0], row[1]) for row in cursor.fetchall()]
+    if primary_keys != [("PK_schema_migrations", "migration_id")]:
+        raise MigrationError(
+            "Existing migration ledger must have the expected "
+            "PK_schema_migrations primary key on migration_id."
+        )
+
+    cursor.execute(
+        """
+        SELECT i.name, c.name
+        FROM sys.indexes AS i
+        JOIN sys.index_columns AS ic
+          ON ic.object_id = i.object_id
+         AND ic.index_id = i.index_id
+         AND ic.key_ordinal > 0
+        JOIN sys.columns AS c
+          ON c.object_id = ic.object_id
+         AND c.column_id = ic.column_id
+        WHERE i.object_id = OBJECT_ID(N'dbo.schema_migrations')
+          AND i.is_unique = 1
+          AND i.is_primary_key = 0
+          AND i.name = N'UQ_schema_migrations_filename'
+        """
+    )
+    unique_indexes = [(row[0], row[1]) for row in cursor.fetchall()]
+    if unique_indexes != [("UQ_schema_migrations_filename", "filename")]:
+        raise MigrationError(
+            "Existing migration ledger must have the expected "
+            "UQ_schema_migrations_filename unique key on filename."
         )
 
 
