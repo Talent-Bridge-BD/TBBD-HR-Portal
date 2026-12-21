@@ -65,6 +65,8 @@ function hasAnyRole(auth, roles) {
 export default function Sidebar({ activePage, onNavigate, auth }) {
   const isAdministrator = auth?.roles?.includes('Administrator')
   const isHRManager = auth?.roles?.includes('HR Manager')
+  const isEmployee = auth?.roles?.includes('Employee')
+  const canAccessTasks = isAdministrator || isHRManager || isEmployee
 
   const canAccessRecruitment = hasAnyRole(auth, [
     'HR Manager',
@@ -137,6 +139,7 @@ export default function Sidebar({ activePage, onNavigate, auth }) {
                 return label === 'My Profile'
               }
 
+              if (label === 'Tasks') return canAccessTasks
               return ['Dashboard', 'My Profile'].includes(label)
             })
             .map(([label, icon]) =>
