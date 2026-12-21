@@ -25,6 +25,12 @@ class FakeOrganizationRepository:
     def list_active_organizations(self):
         return self.organizations
 
+    def list_members(self, organization_id):
+        return [
+            item for item in self.memberships
+            if item.organization_id == organization_id
+        ]
+
 
 class FakeAuditRepository:
     def __init__(self):
@@ -379,3 +385,59 @@ def test_create_rejects_whitespace_only_title(client):
 
     assert response.status_code == 422
     assert repo.list_for_assignee("employee-1") == before
+
+
+
+def test_hr_manager_assignee_roster_contains_only_active_employees_in_authorized_org(client):
+    http, _, _, _, _ = client
+    response = http.get(
+        "/api/tasks/assignees?organization_id=11111111-1111-4111-8111-111111111111"
+    )
+    assert response.status_code == 200
+    assert response.json() == [
+        {"user_id": "employee-1"},
+        {"user_id": "employee-2"},
+    ]
+
+
+def test_hr_manager_cannot_read_assignee_roster_outside_authorized_org(client):
+    http, _, _, _, _ = client
+    response = http.get(
+        "/api/tasks/assignees?organization_id=22222222-2222-4222-8222-222222222222"
+    )
+    assert response.status_code == 403
+
+
+def test_employee_cannot_read_assignee_roster(client):
+    http, state, _, _, _ = client
+    state["context"] = AuthorizationContext(
+        user_id="employee-1",
+        roles=frozenset({"Employee"}),
+        organization_ids=frozenset({"11111111-1111-4111-8111-111111111111"}),
+        is_global_administrator=False,
+    )
+    response = http.get(
+        "/api/tasks/assignees?organization_id=11111111-1111-4111-8111-111111111111"
+    )
+    assert response.status_code == 403
+
+
+def test_administrator_can_read_assignee_roster_for_active_org(client):
+    http, state, _, _, _ = client
+    state["context"] = AuthorizationContext(
+        user_id="admin-1",
+        roles=frozenset({"Administrator"}),
+        organization_ids=frozenset(),
+        is_global_administrator=True,
+    )
+    response = http.get(
+        "/api/tasks/assignees?organization_id=22222222-2222-4222-8222-222222222222"
+    )
+    assert response.status_code == 200
+    assert response.json() == [{"user_id": "employee-2"}]
+
+
+def test_assignee_roster_rejects_invalid_organization_id(client):
+    http, _, _, _, _ = client
+    response = http.get("/api/tasks/assignees?organization_id=not-a-uuid")
+    assert response.status_code == 400

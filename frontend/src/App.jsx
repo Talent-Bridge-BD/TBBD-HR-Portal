@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar'
 import WorkplaceHub from '../../applications/signin-landing-page/SignInLandingPage-v1-approved'
 
 import Dashboard from './pages/Dashboard'
+import Tasks from './pages/Tasks'
 import MyProfile from './pages/MyProfile'
 import Leave from './pages/Leave'
 import Attendance from './pages/Attendance'
@@ -68,6 +69,7 @@ const CANDIDATE_REGISTRATION_URL = '/.auth/login/TBBDCandidateExternalID?prompt=
 const PORTAL_ROLES = [
   'Administrator',
   'HR Manager',
+  'Employee',
   'Employer Manager',
   'Employer.Manager',
   'Employer',
@@ -331,6 +333,8 @@ export default function App() {
     ) : (
       <Dashboard auth={auth} onNavigate={setActivePage} />
     ),
+
+    Tasks: <Tasks auth={auth} />,
 
     'My Profile': isCandidate ? (
       <CandidateMyProfile />

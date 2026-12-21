@@ -151,6 +151,40 @@ export default function Dashboard({ auth, onNavigate }) {
   const [calendarEvents, setCalendarEvents] = useState([])
   const [calendarLoading, setCalendarLoading] = useState(true)
   const [calendarError, setCalendarError] = useState('')
+  const [workplaceTasks, setWorkplaceTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(true)
+
+
+  useEffect(() => {
+    const canViewTasks = isAdministrator || isHRManager || auth?.roles?.includes('Employee')
+    if (!canViewTasks || ((isAdministrator || isHRManager) && (organizationLoading || !selectedOrganizationId))) {
+      setWorkplaceTasks([])
+      setTasksLoading(false)
+      return
+    }
+    let cancelled = false
+    async function loadTasks() {
+      setTasksLoading(true)
+      try {
+        const response = await authenticatedFetch('/api/tasks')
+        if (!response.ok) throw new Error(`Unable to load tasks (${response.status})`)
+        const data = await response.json()
+        const items = Array.isArray(data) ? data : []
+        if (!cancelled) setWorkplaceTasks(
+          (isAdministrator || isHRManager)
+            ? items.filter((task) => String(task.organization_id).toLowerCase() === String(selectedOrganizationId).toLowerCase())
+            : items
+        )
+      } catch (error) {
+        console.error('Failed to load workplace tasks:', error)
+        if (!cancelled) setWorkplaceTasks([])
+      } finally {
+        if (!cancelled) setTasksLoading(false)
+      }
+    }
+    loadTasks()
+    return () => { cancelled = true }
+  }, [auth, isAdministrator, isHRManager, organizationLoading, selectedOrganizationId])
 
   useEffect(() => {
     if (isAdministrator || !isHRManager) return
@@ -708,10 +742,11 @@ export default function Dashboard({ auth, onNavigate }) {
             <DashboardCard title="My Tasks">
               <div className="workplace-summary-card">
                 <div>
-                  <strong>—</strong>
-                  <span>Pending tasks</span>
+                  <strong>{tasksLoading ? '…' : workplaceTasks.filter((task) => !['completed', 'cancelled'].includes(task.status)).length}</strong>
+                  <span>Open tasks</span>
                 </div>
-                <p>Task management is not configured yet.</p>
+                <p>{tasksLoading ? 'Loading assigned tasks…' : 'Tasks assigned to you or your organization.'}</p>
+                <button type="button" onClick={() => onNavigate('Tasks')}>Open task management</button>
               </div>
             </DashboardCard>
 
@@ -929,10 +964,11 @@ export default function Dashboard({ auth, onNavigate }) {
             <DashboardCard title="My Tasks">
               <div className="workplace-summary-card">
                 <div>
-                  <strong>—</strong>
-                  <span>Pending tasks</span>
+                  <strong>{tasksLoading ? '…' : workplaceTasks.filter((task) => !['completed', 'cancelled'].includes(task.status)).length}</strong>
+                  <span>Open tasks</span>
                 </div>
-                <p>Task management is not configured yet.</p>
+                <p>{tasksLoading ? 'Loading assigned tasks…' : 'Tasks assigned to you or your organization.'}</p>
+                <button type="button" onClick={() => onNavigate('Tasks')}>Open task management</button>
               </div>
             </DashboardCard>
 
