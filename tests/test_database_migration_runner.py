@@ -307,3 +307,36 @@ def test_validate_ledger_rejects_wrong_datetime2_precision():
 
     with pytest.raises(db_migrate.MigrationError, match="incompatible definitions"):
         db_migrate.validate_ledger(WrongPrecisionCursor())
+
+
+def test_employee_task_migration_validates_existing_constraints_and_indexes():
+    entry = db_migrate.get_entry("012_employee_tasks")
+    sql, _checksum = db_migrate.read_migration(entry)
+
+    required_catalog_checks = [
+        "PK_employee_tasks",
+        "sys.default_constraints",
+        "DF_employee_tasks",
+        "CK_employee_tasks_title",
+        "CK_employee_tasks_status",
+        "CK_employee_tasks_priority",
+        "CK_employee_tasks_completed_at",
+        "sys.foreign_key_columns",
+        "FK_employee_tasks_organization",
+        "FK_employee_tasks_assignee_membership",
+        "IX_employee_tasks_assignee_due_at",
+        "IX_employee_tasks_organization_created_at",
+        "sys.index_columns",
+        "is_not_trusted",
+        "is_disabled",
+    ]
+    for marker in required_catalog_checks:
+        assert marker in sql
+
+
+def test_employee_task_migration_does_not_approve_or_apply_it():
+    entry = db_migrate.get_entry("012_employee_tasks")
+
+    assert entry["status"] == "pending_review"
+    assert entry.get("approved_database") is None
+    assert entry.get("approved_sha256") is None
