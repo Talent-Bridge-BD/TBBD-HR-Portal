@@ -213,6 +213,168 @@ BEGIN
     END;
 END;
 
+    /*
+       Existing-table constraints must match the intended definitions.
+       Missing PK/defaults are not synthesized: manual reconciliation is
+       required because changing these can affect existing data and callers.
+    */
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sys.key_constraints AS kc
+        JOIN sys.index_columns AS ic
+          ON ic.object_id = kc.parent_object_id
+         AND ic.index_id = kc.unique_index_id
+         AND ic.key_ordinal = 1
+        JOIN sys.columns AS c
+          ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+        WHERE kc.parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+          AND kc.type = 'PK'
+          AND kc.name = N'PK_employee_tasks'
+          AND c.name = N'id'
+          AND ic.key_ordinal = 1
+          AND NOT EXISTS (
+              SELECT 1
+              FROM sys.index_columns AS extra
+              WHERE extra.object_id = ic.object_id
+                AND extra.index_id = ic.index_id
+                AND extra.key_ordinal > 1
+          )
+    )
+    BEGIN
+        THROW 51014, 'Existing dbo.employee_tasks primary key is missing or incompatible.', 1;
+    END;
+
+    IF EXISTS (
+        SELECT expected.column_name, expected.definition
+        FROM (VALUES
+            (N'status', N'(N''pending'')'),
+            (N'priority', N'(N''normal'')'),
+            (N'created_at', N'(sysutcdatetime())'),
+            (N'updated_at', N'(sysutcdatetime())')
+        ) AS expected(column_name, definition)
+        EXCEPT
+        SELECT c.name, LOWER(REPLACE(REPLACE(REPLACE(REPLACE(dc.definition, N' ', N''), N'[', N''), N']', N''), NCHAR(13), N''))
+        FROM sys.default_constraints AS dc
+        JOIN sys.columns AS c
+          ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+        WHERE dc.parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+    )
+    OR EXISTS (
+        SELECT c.name, LOWER(REPLACE(REPLACE(REPLACE(REPLACE(dc.definition, N' ', N''), N'[', N''), N']', N''), NCHAR(13), N''))
+        FROM sys.default_constraints AS dc
+        JOIN sys.columns AS c
+          ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+        WHERE dc.parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+          AND c.name IN (N'status', N'priority', N'created_at', N'updated_at')
+        EXCEPT
+        SELECT expected.column_name, expected.definition
+        FROM (VALUES
+            (N'status', N'(n''pending'')'),
+            (N'priority', N'(n''normal'')'),
+            (N'created_at', N'(sysutcdatetime())'),
+            (N'updated_at', N'(sysutcdatetime())')
+        ) AS expected(column_name, definition)
+    )
+    BEGIN
+        THROW 51015, 'Existing dbo.employee_tasks default constraints are missing or incompatible.', 1;
+    END;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sys.default_constraints AS dc
+        JOIN sys.columns AS c
+          ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+        WHERE dc.parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+          AND c.name = N'id'
+          AND LOWER(REPLACE(REPLACE(REPLACE(dc.definition, N' ', N''), N'[', N''), N']', N'')) LIKE N'%newsequentialid%'
+    )
+    BEGIN
+        THROW 51016, 'Existing dbo.employee_tasks id default is missing or incompatible.', 1;
+    END;
+
+    /* Validate check definitions and ensure every check is enabled/trusted. */
+    IF EXISTS (
+        SELECT 1
+        FROM (VALUES
+            (N'CK_employee_tasks_title', N'len(ltrim(rtrim(title)))between1and200'),
+            (N'CK_employee_tasks_status', N'statusinn''pending'',n''in_progress'',n''completed'',n''cancelled'''),
+            (N'CK_employee_tasks_priority', N'priorityinn''low'',n''normal'',n''high'',n''urgent'''),
+            (N'CK_employee_tasks_completed_at', N'status=n''completed''andcompleted_atisnotnullorstatus<>n''completed''andcompleted_atisnull')
+        ) AS expected(name, normalized_definition)
+        LEFT JOIN sys.check_constraints AS cc
+          ON cc.parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+         AND cc.name = expected.name
+        WHERE cc.object_id IS NULL
+           OR cc.is_disabled = 1
+           OR cc.is_not_trusted = 1
+           OR LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cc.definition, N' ', N''), NCHAR(10), N''), NCHAR(13), N''), N'[', N''), N']', N''), N'(', N'')) 
+                NOT LIKE N'%' + expected.normalized_definition + N'%'
+    )
+    BEGIN
+        THROW 51017, 'Existing dbo.employee_tasks check constraints are missing, untrusted, disabled, or incompatible.', 1;
+    END;
+
+    /* Validate exact FK column order and referenced key mappings. */
+    IF EXISTS (
+        SELECT 1
+        FROM sys.foreign_keys AS fk
+        WHERE fk.parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+          AND fk.name = N'FK_employee_tasks_organization'
+          AND (
+              fk.referenced_object_id <> OBJECT_ID(N'dbo.organizations')
+              OR fk.is_disabled = 1 OR fk.is_not_trusted = 1
+              OR (SELECT COUNT(*) FROM sys.foreign_key_columns AS fkc WHERE fkc.constraint_object_id = fk.object_id) <> 1
+              OR NOT EXISTS (
+                  SELECT 1
+                  FROM sys.foreign_key_columns AS fkc
+                  JOIN sys.columns AS pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
+                  JOIN sys.columns AS rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
+                  WHERE fkc.constraint_object_id = fk.object_id
+                    AND pc.name = N'organization_id' AND rc.name = N'id'
+                    AND fkc.constraint_column_id = 1
+              )
+          )
+    )
+    OR NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+          AND name = N'FK_employee_tasks_organization'
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM sys.foreign_keys AS fk
+        WHERE fk.parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+          AND fk.name = N'FK_employee_tasks_assignee_membership'
+          AND (
+              fk.referenced_object_id <> OBJECT_ID(N'dbo.organization_memberships')
+              OR fk.is_disabled = 1 OR fk.is_not_trusted = 1
+              OR (SELECT COUNT(*) FROM sys.foreign_key_columns AS fkc WHERE fkc.constraint_object_id = fk.object_id) <> 2
+              OR EXISTS (
+                  SELECT expected.parent_column, expected.referenced_column, expected.ordinal
+                  FROM (VALUES
+                      (N'organization_id', N'organization_id', 1),
+                      (N'assigned_to_user_id', N'user_id', 2)
+                  ) AS expected(parent_column, referenced_column, ordinal)
+                  EXCEPT
+                  SELECT pc.name, rc.name, fkc.constraint_column_id
+                  FROM sys.foreign_key_columns AS fkc
+                  JOIN sys.columns AS pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
+                  JOIN sys.columns AS rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
+                  WHERE fkc.constraint_object_id = fk.object_id
+              )
+          )
+    )
+    OR NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE parent_object_id = OBJECT_ID(N'dbo.employee_tasks')
+          AND name = N'FK_employee_tasks_assignee_membership'
+    )
+    BEGIN
+        THROW 51018, 'Existing dbo.employee_tasks foreign-key definitions are missing or incompatible.', 1;
+    END;
+END;
+
+IF NOT EXISTS (
 IF NOT EXISTS (
     SELECT 1
     FROM sys.indexes
