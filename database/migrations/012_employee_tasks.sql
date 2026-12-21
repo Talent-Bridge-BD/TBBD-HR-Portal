@@ -307,7 +307,7 @@ END;
         WHERE cc.object_id IS NULL
            OR cc.is_disabled = 1
            OR cc.is_not_trusted = 1
-           OR LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cc.definition, N' ', N''), NCHAR(10), N''), NCHAR(13), N''), N'[', N''), N']', N''), N'(', N''), N')', N'')) 
+           OR LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cc.definition, N' ', N''), NCHAR(10), N''), NCHAR(13), N''), N'[', N''), N']', N''), N'(', N''), N')', N'')) 
                 NOT LIKE N'%' + expected.normalized_definition + N'%'
     )
     BEGIN
@@ -374,7 +374,6 @@ END;
     END;
 END;
 
-IF NOT EXISTS (
 IF EXISTS (
     SELECT 1
     FROM sys.indexes AS i
