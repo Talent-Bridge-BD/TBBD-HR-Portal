@@ -9,11 +9,18 @@ import { getEmployeeDisplayName } from '../utils/employee'
 import { authenticatedFetch } from '../utils/auth'
 import { employeeDashboard } from '../data/employeeDashboard'
 import EmployerDashboard from './EmployerDashboard'
+import { useOrganization } from '../context/OrganizationContext'
 
 export default function Dashboard({ auth, onNavigate }) {
   const isAdministrator = auth?.roles?.includes('Administrator')
   const isHRManager = auth?.roles?.includes('HR Manager')
   const isEmployerManager = auth?.roles?.includes('Employer Manager')
+
+  const {
+    selectedOrganizationId,
+    organizationLoading,
+    requiresOrganizationSelection,
+  } = useOrganization()
 
   const [operations, setOperations] = useState({
     active_jobs: 0,
@@ -97,6 +104,152 @@ export default function Dashboard({ auth, onNavigate }) {
     return () => { cancelled = true }
   }, [isAdministrator, isHRManager])
 
+  const [calendarEvents, setCalendarEvents] = useState([])
+  const [calendarLoading, setCalendarLoading] = useState(true)
+  const [calendarError, setCalendarError] = useState('')
+
+  useEffect(() => {
+    if (!isAdministrator && !isHRManager) return
+    if (organizationLoading) return
+
+    if (!selectedOrganizationId) {
+      setCalendarEvents([])
+      setCalendarError('')
+      setCalendarLoading(false)
+      return
+    }
+
+    let cancelled = false
+
+    async function loadCalendarEvents() {
+      setCalendarLoading(true)
+      setCalendarError('')
+
+      try {
+        const organizationId = encodeURIComponent(selectedOrganizationId)
+        const response = await authenticatedFetch(
+          `/api/interviews?organization_id=${organizationId}`
+        )
+
+        if (!response.ok) {
+          throw new Error(`Unable to load interviews (${response.status}).`)
+        }
+
+        const data = await response.json()
+        const now = Date.now()
+
+        const events = (Array.isArray(data?.interviews) ? data.interviews : [])
+          .filter((interview) => {
+            const scheduledTime = new Date(interview.scheduled_start).getTime()
+
+            return (
+              interview.status === 'scheduled' &&
+              Number.isFinite(scheduledTime) &&
+              scheduledTime > now
+            )
+          })
+          .sort(
+            (a, b) =>
+              new Date(a.scheduled_start).getTime() -
+              new Date(b.scheduled_start).getTime()
+          )
+          .slice(0, 3)
+          .map((interview) => ({
+            id: interview.id || interview.scheduled_start,
+            jobTitle: interview.job_title || 'Recruitment interview',
+            interviewType: interview.interview_type || 'Interview',
+            scheduledStart: interview.scheduled_start,
+          }))
+
+        if (!cancelled) setCalendarEvents(events)
+      } catch (error) {
+        if (!cancelled) {
+          setCalendarError(
+            error.message || 'Upcoming interviews could not be loaded.'
+          )
+        }
+      } finally {
+        if (!cancelled) setCalendarLoading(false)
+      }
+    }
+
+    loadCalendarEvents()
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    isAdministrator,
+    isHRManager,
+    organizationLoading,
+    selectedOrganizationId,
+  ])
+
+  const calendarContent = (
+    <div className="workplace-activity-list">
+      {organizationLoading ? (
+        <div className="workplace-empty-card">
+          <strong>Loading organization...</strong>
+          <p>Preparing calendar events for your organization.</p>
+        </div>
+      ) : !selectedOrganizationId ? (
+        <div className="workplace-empty-card">
+          <strong>
+            {requiresOrganizationSelection
+              ? 'Select an organization'
+              : 'No organization available'}
+          </strong>
+          <p>
+            {requiresOrganizationSelection
+              ? 'Choose an organization to view its upcoming interviews.'
+              : 'Your account does not currently have an available organization.'}
+          </p>
+        </div>
+      ) : calendarLoading ? (
+        <div className="workplace-empty-card">
+          <strong>Loading upcoming interviews...</strong>
+          <p>Retrieving scheduled interviews for your organization.</p>
+        </div>
+      ) : calendarError ? (
+        <div className="workplace-empty-card" role="alert">
+          <strong>Calendar unavailable</strong>
+          <p>{calendarError}</p>
+        </div>
+      ) : calendarEvents.length === 0 ? (
+        <div className="workplace-empty-card">
+          <span className="workplace-empty-icon">◷</span>
+          <strong>No upcoming interviews</strong>
+          <p>There are no future scheduled interviews for this organization.</p>
+        </div>
+      ) : (
+        calendarEvents.map((event) => {
+          const date = new Date(event.scheduledStart)
+
+          return (
+            <article className="workplace-activity-item" key={event.id}>
+              <span className="workplace-activity-icon">◷</span>
+              <div>
+                <strong>{event.jobTitle}</strong>
+                <small>
+                  {event.interviewType} ·{' '}
+                  {date.toLocaleDateString(undefined, {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                  })}{' '}
+                  ·{' '}
+                  {date.toLocaleTimeString(undefined, {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+                </small>
+              </div>
+            </article>
+          )
+        })
+      )}
+    </div>
+  )
   const authenticatedUser = auth?.user || {}
   const authenticatedName =
     authenticatedUser.name && authenticatedUser.name !== authenticatedUser.email
@@ -391,14 +544,7 @@ export default function Dashboard({ auth, onNavigate }) {
 
           <section className="workplace-dashboard-card-grid">
             <DashboardCard title="Upcoming Calendar">
-              <div className="workplace-empty-card">
-                <span className="workplace-empty-icon">◷</span>
-                <strong>Calendar coming soon</strong>
-                <p>
-                  Upcoming events will appear here when the workplace calendar
-                  data source is connected.
-                </p>
-              </div>
+              {calendarContent}
             </DashboardCard>
 
             <DashboardCard title="Recent Activity">
