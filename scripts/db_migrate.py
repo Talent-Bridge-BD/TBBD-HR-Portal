@@ -312,10 +312,11 @@ def validate_ledger(cursor) -> None:
         WHERE i.object_id = OBJECT_ID(N'dbo.schema_migrations')
           AND i.is_unique = 1
           AND i.is_primary_key = 0
+          AND i.name = N'UQ_schema_migrations_filename'
         """
     )
     unique_indexes = [(row[0], row[1]) for row in cursor.fetchall()]
-    if ("UQ_schema_migrations_filename", "filename") not in unique_indexes:
+    if unique_indexes != [("UQ_schema_migrations_filename", "filename")]:
         raise MigrationError(
             "Existing migration ledger must have the expected "
             "UQ_schema_migrations_filename unique key on filename."
