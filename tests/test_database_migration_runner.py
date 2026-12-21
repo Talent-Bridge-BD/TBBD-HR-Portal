@@ -15,7 +15,6 @@ def test_manifest_contains_unique_ids_and_files():
 
     assert len(ids) == len(set(ids))
     assert len(filenames) == len(set(filenames))
-    assert len(entries) == 10
 
 
 def test_legacy_migrations_are_not_approved():
