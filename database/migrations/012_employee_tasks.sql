@@ -211,7 +211,6 @@ BEGIN
             FOREIGN KEY (organization_id, assigned_to_user_id)
             REFERENCES dbo.organization_memberships(organization_id, user_id);
     END;
-END;
 
     /*
        Existing-table constraints must match the intended definitions.
