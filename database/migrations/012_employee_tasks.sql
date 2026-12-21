@@ -107,19 +107,19 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM (VALUES
-            (N'id', N'uniqueidentifier', 16, 0),
-            (N'organization_id', N'uniqueidentifier', 16, 0),
-            (N'title', N'nvarchar', 400, 0),
-            (N'description', N'nvarchar', -1, 1),
-            (N'assigned_to_user_id', N'nvarchar', 200, 0),
-            (N'assigned_by_user_id', N'nvarchar', 200, 0),
-            (N'status', N'nvarchar', 40, 0),
-            (N'priority', N'nvarchar', 40, 0),
-            (N'due_at', N'datetime2', 6, 1),
-            (N'created_at', N'datetime2', 6, 0),
-            (N'updated_at', N'datetime2', 6, 0),
-            (N'completed_at', N'datetime2', 6, 1)
-        ) AS expected(name, type_name, max_length, is_nullable)
+            (N'id', N'uniqueidentifier', 16, 0, 0),
+            (N'organization_id', N'uniqueidentifier', 16, 0, 0),
+            (N'title', N'nvarchar', 400, 0, 0),
+            (N'description', N'nvarchar', -1, 0, 1),
+            (N'assigned_to_user_id', N'nvarchar', 200, 0, 0),
+            (N'assigned_by_user_id', N'nvarchar', 200, 0, 0),
+            (N'status', N'nvarchar', 40, 0, 0),
+            (N'priority', N'nvarchar', 40, 0, 0),
+            (N'due_at', N'datetime2', 7, 3, 1),
+            (N'created_at', N'datetime2', 7, 3, 0),
+            (N'updated_at', N'datetime2', 7, 3, 0),
+            (N'completed_at', N'datetime2', 7, 3, 1)
+        ) AS expected(name, type_name, max_length, scale, is_nullable)
         LEFT JOIN sys.columns AS actual
           ON actual.object_id = OBJECT_ID(N'dbo.employee_tasks')
          AND actual.name = expected.name
@@ -128,6 +128,7 @@ BEGIN
         WHERE actual.column_id IS NULL
            OR actual_type.name <> expected.type_name
            OR actual.max_length <> expected.max_length
+           OR actual.scale <> expected.scale
            OR actual.is_nullable <> expected.is_nullable
     )
     BEGIN
