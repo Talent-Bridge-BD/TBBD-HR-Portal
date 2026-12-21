@@ -247,8 +247,8 @@ END;
     IF EXISTS (
         SELECT expected.column_name, expected.definition
         FROM (VALUES
-            (N'status', N'(N''pending'')'),
-            (N'priority', N'(N''normal'')'),
+            (N'status', N'(n''pending'')'),
+            (N'priority', N'(n''normal'')'),
             (N'created_at', N'(sysutcdatetime())'),
             (N'updated_at', N'(sysutcdatetime())')
         ) AS expected(column_name, definition)
@@ -307,7 +307,7 @@ END;
         WHERE cc.object_id IS NULL
            OR cc.is_disabled = 1
            OR cc.is_not_trusted = 1
-           OR LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cc.definition, N' ', N''), NCHAR(10), N''), NCHAR(13), N''), N'[', N''), N']', N''), N'(', N'')) 
+           OR LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cc.definition, N' ', N''), NCHAR(10), N''), NCHAR(13), N''), N'[', N''), N']', N''), N'(', N''), N')', N'')) 
                 NOT LIKE N'%' + expected.normalized_definition + N'%'
     )
     BEGIN
@@ -375,6 +375,54 @@ END;
 END;
 
 IF NOT EXISTS (
+IF EXISTS (
+    SELECT 1
+    FROM sys.indexes AS i
+    WHERE i.object_id = OBJECT_ID(N'dbo.employee_tasks')
+      AND i.name = N'IX_employee_tasks_assignee_due_at'
+      AND (
+          i.is_unique <> 0 OR i.has_filter <> 0 OR i.is_disabled <> 0
+          OR i.is_hypothetical <> 0 OR i.type <> 2
+          OR EXISTS (
+              SELECT expected.column_name, expected.key_ordinal, expected.is_included, expected.is_descending
+              FROM (VALUES
+                  (N'assigned_to_user_id', 1, 0, 0),
+                  (N'due_at', 2, 0, 0),
+                  (N'created_at', 3, 0, 1),
+                  (N'organization_id', 0, 1, 0),
+                  (N'status', 0, 1, 0),
+                  (N'priority', 0, 1, 0),
+                  (N'title', 0, 1, 0)
+              ) AS expected(column_name, key_ordinal, is_included, is_descending)
+              EXCEPT
+              SELECT c.name, ic.key_ordinal, CONVERT(int, ic.is_included_column), CONVERT(int, ic.is_descending_key)
+              FROM sys.index_columns AS ic
+              JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+              WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id
+          )
+          OR EXISTS (
+              SELECT c.name, ic.key_ordinal, CONVERT(int, ic.is_included_column), CONVERT(int, ic.is_descending_key)
+              FROM sys.index_columns AS ic
+              JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+              WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id
+              EXCEPT
+              SELECT expected.column_name, expected.key_ordinal, expected.is_included, expected.is_descending
+              FROM (VALUES
+                  (N'assigned_to_user_id', 1, 0, 0),
+                  (N'due_at', 2, 0, 0),
+                  (N'created_at', 3, 0, 1),
+                  (N'organization_id', 0, 1, 0),
+                  (N'status', 0, 1, 0),
+                  (N'priority', 0, 1, 0),
+                  (N'title', 0, 1, 0)
+              ) AS expected(column_name, key_ordinal, is_included, is_descending)
+          )
+      )
+)
+BEGIN
+    THROW 51019, 'Existing IX_employee_tasks_assignee_due_at index has an incompatible definition.', 1;
+END;
+
 IF NOT EXISTS (
     SELECT 1
     FROM sys.indexes
@@ -385,6 +433,54 @@ BEGIN
     CREATE INDEX IX_employee_tasks_assignee_due_at
         ON dbo.employee_tasks(assigned_to_user_id, due_at, created_at DESC)
         INCLUDE (organization_id, status, priority, title);
+END;
+
+IF EXISTS (
+    SELECT 1
+    FROM sys.indexes AS i
+    WHERE i.object_id = OBJECT_ID(N'dbo.employee_tasks')
+      AND i.name = N'IX_employee_tasks_organization_created_at'
+      AND (
+          i.is_unique <> 0 OR i.has_filter <> 0 OR i.is_disabled <> 0
+          OR i.is_hypothetical <> 0 OR i.type <> 2
+          OR EXISTS (
+              SELECT expected.column_name, expected.key_ordinal, expected.is_included, expected.is_descending
+              FROM (VALUES
+                  (N'organization_id', 1, 0, 0),
+                  (N'created_at', 2, 0, 1),
+                  (N'assigned_to_user_id', 0, 1, 0),
+                  (N'status', 0, 1, 0),
+                  (N'priority', 0, 1, 0),
+                  (N'due_at', 0, 1, 0),
+                  (N'title', 0, 1, 0)
+              ) AS expected(column_name, key_ordinal, is_included, is_descending)
+              EXCEPT
+              SELECT c.name, ic.key_ordinal, CONVERT(int, ic.is_included_column), CONVERT(int, ic.is_descending_key)
+              FROM sys.index_columns AS ic
+              JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+              WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id
+          )
+          OR EXISTS (
+              SELECT c.name, ic.key_ordinal, CONVERT(int, ic.is_included_column), CONVERT(int, ic.is_descending_key)
+              FROM sys.index_columns AS ic
+              JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+              WHERE ic.object_id = i.object_id AND ic.index_id = i.index_id
+              EXCEPT
+              SELECT expected.column_name, expected.key_ordinal, expected.is_included, expected.is_descending
+              FROM (VALUES
+                  (N'organization_id', 1, 0, 0),
+                  (N'created_at', 2, 0, 1),
+                  (N'assigned_to_user_id', 0, 1, 0),
+                  (N'status', 0, 1, 0),
+                  (N'priority', 0, 1, 0),
+                  (N'due_at', 0, 1, 0),
+                  (N'title', 0, 1, 0)
+              ) AS expected(column_name, key_ordinal, is_included, is_descending)
+          )
+      )
+)
+BEGIN
+    THROW 51020, 'Existing IX_employee_tasks_organization_created_at index has an incompatible definition.', 1;
 END;
 
 IF NOT EXISTS (
