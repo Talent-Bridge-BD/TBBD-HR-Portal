@@ -54,6 +54,12 @@
             "notes": "Explicitly approved for tbbd-hr-db-integration only. Forward-only addition of nullable full_address. Production and production-derived databases are not approved.",
             "approved_sha256": "77a333c8d6295797acb2d7898e507284117bc94859d167afb2d6cd7d75063cc0",
             "approved_database": "tbbd-hr-db-integration"
+        },
+        {
+            "id": "012_employee_tasks",
+            "file": "012_employee_tasks.sql",
+            "status": "pending_review",
+            "notes": "Additive organization-scoped employee task schema. Pending schema and target-database review. Do not execute against integration or production until separately approved."
         }
     ]
 }
