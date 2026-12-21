@@ -281,6 +281,10 @@ def test_employee_task_migration_checks_datetime2_scale_and_storage_length():
     assert "(N'updated_at', N'datetime2', 7, 3, 0)" in sql
     assert "(N'completed_at', N'datetime2', 7, 3, 1)" in sql
     assert "actual.scale <> expected.scale" in sql
+    # Catalog-definition normalization removes parentheses; the expected
+    # title expression must use the same normalized representation.
+    assert "(N'CK_employee_tasks_title', N'lenltrimrtrimtitlebetween1and200')" in sql
+    assert "N'len(ltrim(rtrim(title)))between1and200'" not in sql
 
 
 def test_validate_ledger_rejects_wrong_datetime2_precision():
