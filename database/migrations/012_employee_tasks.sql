@@ -100,6 +100,40 @@ BEGIN
         THROW 51012, 'Existing dbo.employee_tasks table has an incompatible schema. Manual reconciliation is required.', 1;
     END;
 
+    /*
+       Column-name presence alone is not sufficient: reject a manually-created
+       table whose types, lengths, or nullability differ from this migration.
+    */
+    IF EXISTS (
+        SELECT 1
+        FROM (VALUES
+            (N'id', N'uniqueidentifier', 16, 0),
+            (N'organization_id', N'uniqueidentifier', 16, 0),
+            (N'title', N'nvarchar', 400, 0),
+            (N'description', N'nvarchar', -1, 1),
+            (N'assigned_to_user_id', N'nvarchar', 200, 0),
+            (N'assigned_by_user_id', N'nvarchar', 200, 0),
+            (N'status', N'nvarchar', 40, 0),
+            (N'priority', N'nvarchar', 40, 0),
+            (N'due_at', N'datetime2', 6, 1),
+            (N'created_at', N'datetime2', 6, 0),
+            (N'updated_at', N'datetime2', 6, 0),
+            (N'completed_at', N'datetime2', 6, 1)
+        ) AS expected(name, type_name, max_length, is_nullable)
+        LEFT JOIN sys.columns AS actual
+          ON actual.object_id = OBJECT_ID(N'dbo.employee_tasks')
+         AND actual.name = expected.name
+        LEFT JOIN sys.types AS actual_type
+          ON actual_type.user_type_id = actual.user_type_id
+        WHERE actual.column_id IS NULL
+           OR actual_type.name <> expected.type_name
+           OR actual.max_length <> expected.max_length
+           OR actual.is_nullable <> expected.is_nullable
+    )
+    BEGIN
+        THROW 51013, 'Existing dbo.employee_tasks column definitions are incompatible. Manual reconciliation is required.', 1;
+    END;
+
     IF NOT EXISTS (
         SELECT 1
         FROM sys.check_constraints
