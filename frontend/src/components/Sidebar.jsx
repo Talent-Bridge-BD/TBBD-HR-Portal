@@ -1,5 +1,6 @@
 const workplaceNavigation = [
   ['Dashboard', '\u{1F3E0}'],
+  ['Tasks', '\u{1F4CB}'],
   ['My Profile', '\u{1F464}'],
   ['Attendance', '\u{1F4C5}'],
   ['Leave', '\u{1F3D6}'],
