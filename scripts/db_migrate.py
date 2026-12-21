@@ -240,23 +240,24 @@ def validate_ledger(cursor) -> None:
             c.name,
             TYPE_NAME(c.user_type_id),
             c.max_length,
+            c.scale,
             c.is_nullable
         FROM sys.columns AS c
         WHERE c.object_id = OBJECT_ID(N'dbo.schema_migrations')
         """
     )
     actual = {
-        row[0]: (row[1], row[2], bool(row[3]))
+        row[0]: (row[1], row[2], row[3], bool(row[4]))
         for row in cursor.fetchall()
     }
     expected = {
-        "migration_id": ("nvarchar", 400, False),
-        "filename": ("nvarchar", 520, False),
-        "checksum_sha256": ("char", 64, False),
-        "applied_at_utc": ("datetime2", 8, False),
-        "applied_by": ("nvarchar", 512, False),
-        "database_name": ("nvarchar", 256, False),
-        "server_name": ("nvarchar", 512, False),
+        "migration_id": ("nvarchar", 400, 0, False),
+        "filename": ("nvarchar", 520, 0, False),
+        "checksum_sha256": ("char", 64, 0, False),
+        "applied_at_utc": ("datetime2", 8, 7, False),
+        "applied_by": ("nvarchar", 512, 0, False),
+        "database_name": ("nvarchar", 256, 0, False),
+        "server_name": ("nvarchar", 512, 0, False),
     }
     missing = EXPECTED_LEDGER_COLUMNS - set(actual)
     mismatched = {

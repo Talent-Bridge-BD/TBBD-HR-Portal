@@ -212,13 +212,13 @@ def test_validate_ledger_rejects_missing_or_incompatible_columns():
         def fetchall(self):
             if self.calls == 1:
                 return [
-                    ("migration_id", "nvarchar", 400, False),
-                    ("filename", "nvarchar", 520, False),
-                    ("checksum_sha256", "char", 64, False),
-                    ("applied_at_utc", "datetime2", 8, False),
-                    ("applied_by", "nvarchar", 512, False),
-                    ("database_name", "nvarchar", 256, False),
-                    ("server_name", "nvarchar", 512, False),
+                    ("migration_id", "nvarchar", 400, 0, False),
+                    ("filename", "nvarchar", 520, 0, False),
+                    ("checksum_sha256", "char", 64, 0, False),
+                    ("applied_at_utc", "datetime2", 8, 7, False),
+                    ("applied_by", "nvarchar", 512, 0, False),
+                    ("database_name", "nvarchar", 256, 0, False),
+                    ("server_name", "nvarchar", 512, 0, False),
                 ]
             if self.calls == 2:
                 return [("PK_schema_migrations", "migration_id")]
@@ -230,13 +230,13 @@ def test_validate_ledger_rejects_missing_or_incompatible_columns():
         def fetchall(self):
             if self.calls == 1:
                 return [
-                    ("migration_id", "nvarchar", 200, False),
-                    ("filename", "nvarchar", 520, False),
-                    ("checksum_sha256", "char", 64, False),
-                    ("applied_at_utc", "datetime2", 8, False),
-                    ("applied_by", "nvarchar", 512, False),
-                    ("database_name", "nvarchar", 256, False),
-                    ("server_name", "nvarchar", 512, False),
+                    ("migration_id", "nvarchar", 200, 0, False),
+                    ("filename", "nvarchar", 520, 0, False),
+                    ("checksum_sha256", "char", 64, 0, False),
+                    ("applied_at_utc", "datetime2", 8, 7, False),
+                    ("applied_by", "nvarchar", 512, 0, False),
+                    ("database_name", "nvarchar", 256, 0, False),
+                    ("server_name", "nvarchar", 512, 0, False),
                 ]
             return super().fetchall()
 
@@ -256,13 +256,13 @@ def test_validate_ledger_rejects_wrong_primary_key():
         def fetchall(self):
             if self.calls == 1:
                 return [
-                    ("migration_id", "nvarchar", 400, False),
-                    ("filename", "nvarchar", 520, False),
-                    ("checksum_sha256", "char", 64, False),
-                    ("applied_at_utc", "datetime2", 8, False),
-                    ("applied_by", "nvarchar", 512, False),
-                    ("database_name", "nvarchar", 256, False),
-                    ("server_name", "nvarchar", 512, False),
+                    ("migration_id", "nvarchar", 400, 0, False),
+                    ("filename", "nvarchar", 520, 0, False),
+                    ("checksum_sha256", "char", 64, 0, False),
+                    ("applied_at_utc", "datetime2", 8, 7, False),
+                    ("applied_by", "nvarchar", 512, 0, False),
+                    ("database_name", "nvarchar", 256, 0, False),
+                    ("server_name", "nvarchar", 512, 0, False),
                 ]
             if self.calls == 2:
                 return [("PK_wrong", "filename")]
@@ -270,3 +270,73 @@ def test_validate_ledger_rejects_wrong_primary_key():
 
     with pytest.raises(db_migrate.MigrationError, match="primary key"):
         db_migrate.validate_ledger(FakeCursor())
+
+
+def test_employee_task_migration_checks_datetime2_scale_and_storage_length():
+    entry = db_migrate.get_entry("012_employee_tasks")
+    sql, _checksum = db_migrate.read_migration(entry)
+
+    assert "(N'due_at', N'datetime2', 7, 3, 1)" in sql
+    assert "(N'created_at', N'datetime2', 7, 3, 0)" in sql
+    assert "(N'updated_at', N'datetime2', 7, 3, 0)" in sql
+    assert "(N'completed_at', N'datetime2', 7, 3, 1)" in sql
+    assert "actual.scale <> expected.scale" in sql
+
+
+def test_validate_ledger_rejects_wrong_datetime2_precision():
+    class WrongPrecisionCursor:
+        def __init__(self):
+            self.calls = 0
+
+        def execute(self, _statement):
+            self.calls += 1
+            return self
+
+        def fetchall(self):
+            if self.calls == 1:
+                return [
+                    ("migration_id", "nvarchar", 400, 0, False),
+                    ("filename", "nvarchar", 520, 0, False),
+                    ("checksum_sha256", "char", 64, 0, False),
+                    ("applied_at_utc", "datetime2", 8, 3, False),
+                    ("applied_by", "nvarchar", 512, 0, False),
+                    ("database_name", "nvarchar", 256, 0, False),
+                    ("server_name", "nvarchar", 512, 0, False),
+                ]
+            return []
+
+    with pytest.raises(db_migrate.MigrationError, match="incompatible definitions"):
+        db_migrate.validate_ledger(WrongPrecisionCursor())
+
+
+def test_employee_task_migration_validates_existing_constraints_and_indexes():
+    entry = db_migrate.get_entry("012_employee_tasks")
+    sql, _checksum = db_migrate.read_migration(entry)
+
+    required_catalog_checks = [
+        "PK_employee_tasks",
+        "sys.default_constraints",
+        "DF_employee_tasks",
+        "CK_employee_tasks_title",
+        "CK_employee_tasks_status",
+        "CK_employee_tasks_priority",
+        "CK_employee_tasks_completed_at",
+        "sys.foreign_key_columns",
+        "FK_employee_tasks_organization",
+        "FK_employee_tasks_assignee_membership",
+        "IX_employee_tasks_assignee_due_at",
+        "IX_employee_tasks_organization_created_at",
+        "sys.index_columns",
+        "is_not_trusted",
+        "is_disabled",
+    ]
+    for marker in required_catalog_checks:
+        assert marker in sql
+
+
+def test_employee_task_migration_does_not_approve_or_apply_it():
+    entry = db_migrate.get_entry("012_employee_tasks")
+
+    assert entry["status"] == "pending_review"
+    assert entry.get("approved_database") is None
+    assert entry.get("approved_sha256") is None
