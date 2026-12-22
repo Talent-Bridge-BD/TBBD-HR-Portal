@@ -1478,6 +1478,9 @@
     align-self: end;
   }
 
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    transform: none !important;
+  }
 }
 
 /* Mobile: 12px header-to-banner, 14px button-bottom, 12px right */
@@ -1496,6 +1499,9 @@
     align-self: end;
   }
 
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    transform: none !important;
+  }
 }
 
 /* END FINAL APPROVED HUB SPACING */
