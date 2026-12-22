@@ -7478,11 +7478,12 @@ button {
   display: flex;
   align-items: center;
   width: 100%;
+  max-width: 1200px;
   height: 240px;
   min-height: 240px;
-  margin: 0 0 16px;
+  margin: 0 auto 16px;
   overflow: hidden;
-  border-radius: 17px;
+  border-radius: 20px;
   background: #DCEEFF;
   box-shadow: 0 3px 10px rgba(15,35,65,.06);
 }
@@ -7807,9 +7808,12 @@ button {
   }
 
   .workplace-hub-hero {
-    height: 240px;
-    min-height: 240px;
-    margin-bottom: 16px;
+    width: 100%;
+    max-width: none;
+    height: 180px;
+    min-height: 180px;
+    margin: 0 0 16px;
+    border-radius: 16px;
   }
 
   .workplace-hub-hero-overlay {
@@ -8371,14 +8375,7 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
 }
 
 /* Banner and access cards share the same 1200px content width */
-.workplace-hub-hero {
-  width: 100%;
-  max-width: 1200px;
-  height: 240px;
-  min-height: 240px;
-  margin: 0 auto 16px;
-  border-radius: 20px;
-}
+
 
 .workplace-hub-access {
   width: 100%;
@@ -8434,14 +8431,7 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
     padding: 12px 14px 12px;
   }
 
-  .workplace-hub-hero {
-    width: 100%;
-    max-width: none;
-    height: 180px;
-    min-height: 180px;
-    margin: 0 0 16px;
-    border-radius: 20px;
-  }
+
 
   .workplace-hub-access {
     max-width: none;
@@ -8541,15 +8531,7 @@ Employer Access Request ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â dedicated standal
     padding: 12px 14px 12px;
   }
 
-  /* MOBILE HERO BANNER */
-  .workplace-hub-hero {
-    width: 100%;
-    max-width: none;
-    height: 180px;
-    min-height: 180px;
-    margin: 0 0 16px;
-    border-radius: 16px;
-  }
+
 
   .workplace-hub-hero-overlay {
     padding: 12px;
