@@ -643,7 +643,9 @@
   }
 
   .workplace-hub-card-cta {
+    height: 32px;
     min-height: 32px;
+    box-sizing: border-box;
     padding: 7px 11px;
     font-size: 11px;
   }
@@ -886,7 +888,9 @@
   .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 36px;
+    height: 32px;
+    min-height: 32px;
+    box-sizing: border-box;
     white-space: nowrap;
     padding: 6px 6px;
   }
