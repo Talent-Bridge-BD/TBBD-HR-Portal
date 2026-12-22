@@ -635,6 +635,11 @@ app.mount(
 )
 
 
+@app.get("/favicon.png", include_in_schema=False)
+def favicon():
+    return FileResponse(DIST_DIR / "favicon.png")
+
+
 @app.get("/")
 def home():
     return FileResponse(DIST_DIR / "index.html")
