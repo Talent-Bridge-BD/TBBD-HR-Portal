@@ -135,7 +135,7 @@
 
 .workplace-hub-hero {
   position: relative;
-  height: 240px;
+  height: 180px;
   overflow: hidden;
   margin-top: 0;
   margin-bottom: 22px;
@@ -553,22 +553,13 @@
     font-size: 10px;
   }
 
-  .workplace-hub-nav {
-    flex-wrap: wrap;
-    gap: 8px 12px;
-  }
-
-  .workplace-hub-nav a {
-    font-size: 11px;
-  }
-
   .workplace-hub-main {
     max-width: 100%;
     padding: 16px 14px 24px;
   }
 
   .workplace-hub-hero {
-    height: 200px;
+
     margin-bottom: 16px;
     border-radius: 16px;
   }
@@ -596,7 +587,6 @@
 
   .workplace-hub-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: 160px;
     gap: 12px;
   }
 
@@ -605,8 +595,6 @@
     grid-template-rows: minmax(0, 1fr) auto;
     column-gap: 12px;
     row-gap: 7px;
-    height: 155px;
-    min-height: 155px;
     padding: 16px 14px;
     border-radius: 13px;
   }
@@ -678,25 +666,11 @@
     padding-bottom: 10px;
   }
 
-  .workplace-hub-nav {
-    width: 100%;
-    justify-content: flex-start;
-    padding-left: 2px;
-  }
-
-  .workplace-hub-hero {
-    height: 190px;
-  }
-
-  .workplace-hub-hero-overlay {
+.workplace-hub-hero-overlay {
     padding: 16px;
   }
 
-  .workplace-hub-hero-overlay h1 {
-    font-size: 23px;
-  }
-
-  .workplace-hub-hero-overlay h2 {
+.workplace-hub-hero-overlay h2 {
     font-size: 13px;
   }
 
@@ -722,11 +696,7 @@
     height: 40px;
   }
 
-  .workplace-hub-card-title {
-    font-size: 14px;
-  }
-
-  .workplace-hub-card-actions .workplace-hub-card-cta {
+.workplace-hub-card-actions .workplace-hub-card-cta {
     padding-right: 7px;
     padding-left: 7px;
     font-size: 10px;
@@ -827,14 +797,6 @@
 }
 
 /* Small mobile */
-@media (max-width: 420px) {
-  .workplace-hub-icon-staff svg {
-    width: 38px;
-    height: 38px;
-  }
-}
-
-
 .workplace-hub-hero-subtitle-primary,
 .workplace-hub-hero-subtitle-secondary {
   display: block;
@@ -846,11 +808,7 @@
     display: none;
   }
 
-  .workplace-hub-hero-subtitle-primary {
-    display: none;
-  }
-
-  .workplace-hub-hero-subtitle-secondary {
+.workplace-hub-hero-subtitle-secondary {
     display: block;
     text-align: center;
   }
@@ -884,12 +842,6 @@
     padding: 6px 8px;
     font-size: 12px;
     white-space: nowrap;
-  }
-}
-
-@media (max-width: 420px) {
-  .workplace-hub-card-title {
-    font-size: 17px;
   }
 }
 
@@ -1037,6 +989,7 @@
 .workplace-hub-shell .workplace-hub-card-description {
   font-size: 12px;
 }
+.workplace-hub-shell .workplace-hub-card-cta,
 .workplace-hub-shell .workplace-hub-card-actions .workplace-hub-card-cta {
   font-size: 12px;
 }
@@ -1055,7 +1008,7 @@
     font-size: 18px;
   }
   .workplace-hub-shell .workplace-hub-card .workplace-hub-card-title {
-    font-size: 15px;
+    font-size: 16px;
   }
   .workplace-hub-shell .workplace-hub-card .workplace-hub-label {
     font-size: 14px;
@@ -1106,6 +1059,7 @@
   min-width: 0;
   box-sizing: border-box;
 }
+
 .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
   display: flex;
   flex-flow: row nowrap;
@@ -1119,6 +1073,7 @@
   box-sizing: border-box;
   transform: none;
 }
+
 .workplace-hub-shell .workplace-hub-card--purple
 .workplace-hub-card-actions .workplace-hub-card-cta {
   display: inline-flex;
@@ -1147,55 +1102,44 @@
   display: inline;
 }
 
-/* Hide only the Request Access arrow on mobile */
+/* Hide both Employer action arrows on mobile */
 @media (max-width: 760px) {
-  .workplace-hub-shell .workplace-hub-card--purple
-  .employer-signin-cta span,
-  .workplace-hub-shell .workplace-hub-card--purple
-  .employer-access-request-cta .employer-access-arrow {
+  .workplace-hub-shell .workplace-hub-card--purple .employer-signin-cta span,
+  .workplace-hub-shell .workplace-hub-card--purple .employer-access-request-cta .employer-access-arrow {
     display: none;
   }
 }
 
 /* Mobile Employer card: text beside icon, actions on a full-width row below */
 @media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-icon,
   .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-divider {
     grid-row: 1;
   }
+
   .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-main {
     display: contents;
   }
+
   .workplace-hub-shell .workplace-hub-card--purple
   .workplace-hub-card-main .workplace-hub-card-content {
     grid-column: 3;
     grid-row: 1;
     min-width: 0;
   }
+
   .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
+    display: flex;
     grid-column: 3;
     grid-row: 2;
     align-self: end;
     justify-self: stretch;
-    width: 100%;
-    justify-content: flex-end;
-    flex-flow: row nowrap;
-    gap: 8px;
-    transform: none;
-  }
-}
-
-/* END CONSOLIDATED APPROVED REFINEMENTS */
-
-
-/* Employer mobile compact action widths */
-@media (max-width: 760px) {
-  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-actions {
-    display: flex;
-    flex-flow: row nowrap;
-    justify-content: flex-end;
     align-items: center;
+    justify-content: flex-end;
+    flex-flow: row nowrap;
     gap: 8px;
     width: 100%;
+    transform: none;
   }
 
   .workplace-hub-shell .workplace-hub-card--purple
@@ -1208,5 +1152,14 @@
     box-sizing: border-box;
     white-space: nowrap;
     padding: 4px 2px;
+  }
+}
+
+/* END CONSOLIDATED APPROVED REFINEMENTS */
+
+/* Mobile Employer icon vertical alignment */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card--purple .workplace-hub-card-icon {
+    transform: translateY(19px);
   }
 }
