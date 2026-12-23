@@ -2,26 +2,28 @@
 
 ## Version
 
-### v1 — Approved Baseline
+v1 — Approved Baseline
 
 ## Purpose
 
-This directory preserves the approved source files and visual
-reference for the standalone Talent Bridge BD Sign-In Landing Page.
+This directory documents the approved standalone Talent Bridge BD
+Sign-In Landing Page.
 
 The page provides the public access experience for candidates
 and employers.
 
-## Approved Files
+## Authoritative Source
 
-- `SignInLandingPage-v1-approved.jsx` — Approved landing-page
-  React component.
-- `SignInLandingPage-v1-approved.css` — Approved landing-page
-  stylesheet.
-- `signin-landing-banner.jpeg` — Approved landing-page banner.
-- `signin-landing-logo.png` — Approved landing-page logo.
-- `approved-signin-page-v1.png` — Authoritative visual reference
-  for v1.
+The single authoritative implementation is maintained at:
+
+- `applications/signin-landing-page/SignInLandingPage-v1-approved.jsx`
+- `applications/signin-landing-page/SignInLandingPage-v1-approved.css`
+
+## Approved Visual Assets
+
+- `applications/signin-landing-page/signin-landing-banner.jpeg`
+- `applications/signin-landing-page/signin-landing-logo.png`
+- `applications/signin-landing-page/approved-signin-page-v1.png`
 
 ## Design Authority
 
@@ -36,17 +38,20 @@ explicitly authorized.
 
 ## Scope and Maintenance
 
-These files represent the standalone Sign-In Landing Page baseline.
+Maintain one authoritative JSX component and one stylesheet.
 
-Keep this documentation copy separate from the Employer Portal
-and Workplace Hub implementation.
+Do not create duplicate implementations in the frontend or
+documentation directories.
+
+Keep the Sign-In Landing Page documentation separate from the
+Employer Portal implementation.
 
 Any future revision should be reviewed against the approved visual
 reference and documented as a separately approved version.
 
 ## Deployment
 
-This directory is maintained for source control and documentation.
-
-Changes here do not automatically modify or redeploy the live
+Source changes do not automatically modify or redeploy the live
 Azure page.
+
+This directory is maintained for source control and documentation.
