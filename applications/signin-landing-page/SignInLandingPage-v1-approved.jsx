@@ -82,9 +82,9 @@ export default function WorkplaceHub({
         <section className="workplace-hub-hero" aria-labelledby="workplace-hub-title">
           <img className="workplace-hub-hero-image" src={workplaceHubBanner} alt="" />
           <div className="workplace-hub-hero-overlay">
-            <h1 id="workplace-hub-title">Welcome to the TBBD Workplace Hub</h1>
+            <h1 id="workplace-hub-title">Welcome to TBBD</h1>
             <h2>
-              <span className="workplace-hub-hero-subtitle-primary">Talent, Employers and HR Operations</span>
+              <span className="workplace-hub-hero-subtitle-primary">Workplace Hub</span>
               <span className="workplace-hub-hero-subtitle-secondary">All in One Place</span>
             </h2>
             <span className="workplace-hub-hero-accent" />
