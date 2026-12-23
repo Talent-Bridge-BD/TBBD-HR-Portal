@@ -1,10 +1,16 @@
 # TBBD Sign-In Landing Page
 
 ## Version
+
 v1 — Approved Baseline
 
 ## Purpose
-This directory documents the approved Talent Bridge BD Sign-In Landing Page.
+
+This directory documents the approved standalone Talent Bridge BD
+Sign-In Landing Page.
+
+The page provides the public access experience for candidates
+and employers.
 
 ## Authoritative Source
 
@@ -21,14 +27,31 @@ The single authoritative implementation is maintained at:
 
 ## Design Authority
 
-`approved-signin-page-v1.png` is the visual reference for the approved v1 appearance.
+`approved-signin-page-v1.png` is the authoritative visual reference
+for the approved v1 appearance.
 
-Preserve the approved layout, spacing, colors, typography, icon style, card arrangement, banner, and footer unless explicitly authorized to change them.
+Preserve the approved layout, spacing, colors, typography, icon
+style, card arrangement, banner, and footer.
 
-## Maintenance
+Do not make visual changes to the approved baseline unless
+explicitly authorized.
 
-Maintain one authoritative JSX component and one stylesheet. Do not create duplicate implementations in the frontend or documentation directories.
+## Scope and Maintenance
+
+Maintain one authoritative JSX component and one stylesheet.
+
+Do not create duplicate implementations in the frontend or
+documentation directories.
+
+Keep the Sign-In Landing Page documentation separate from the
+Employer Portal implementation.
+
+Any future revision should be reviewed against the approved visual
+reference and documented as a separately approved version.
 
 ## Deployment
 
-Source changes do not automatically modify or redeploy the live Azure page.
+Source changes do not automatically modify or redeploy the live
+Azure page.
+
+This directory is maintained for source control and documentation.
