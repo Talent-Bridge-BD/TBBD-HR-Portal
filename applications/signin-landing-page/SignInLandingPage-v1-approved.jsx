@@ -182,8 +182,8 @@ export default function WorkplaceHub({
                         >
                           Employer Sign In <span aria-hidden="true">→</span>
                         </a>
-                        <a className="workplace-hub-card-cta" href={card.href}>
-                          Request Access <span aria-hidden="true">→</span>
+                        <a className="workplace-hub-card-cta employer-access-request-cta" href={card.href}>
+                          Request Access <span className="employer-access-arrow" aria-hidden="true">→</span>
                         </a>
                       </div>
                     </div>
