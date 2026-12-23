@@ -818,15 +818,15 @@
 
 @media (max-width: 760px) {
   .workplace-hub-card-title {
-    font-size: 17px;
+    font-size: 16px;
   }
 
   .workplace-hub-label {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .workplace-hub-card-description {
-    font-size: 14px;
+    font-size: 12px;
     line-height: 1.35;
   }
 
