@@ -1281,3 +1281,15 @@
   }
 }
 /* END HEADER TOP GAP */
+
+/* FINAL APPROVED MOBILE CTA HEIGHT — 40PX */
+@media (max-width: 760px) {
+  .workplace-hub-shell .workplace-hub-card .workplace-hub-card-cta,
+  .workplace-hub-shell .workplace-hub-card-actions .workplace-hub-card-cta {
+    height: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+    box-sizing: border-box;
+  }
+}
+/* END FINAL APPROVED MOBILE CTA HEIGHT */
