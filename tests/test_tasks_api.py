@@ -41,6 +41,19 @@ class FakeAuditRepository:
         return "audit-1"
 
 
+class FakeUserProfileRepository:
+    def get_profiles(self, user_ids):
+        profiles = {
+            "employee-1": SimpleNamespace(full_name="Employee One"),
+            "employee-2": SimpleNamespace(full_name=""),
+        }
+        return {
+            user_id: profiles[user_id]
+            for user_id in user_ids
+            if user_id in profiles
+        }
+
+
 def membership(user_id, organization_id="11111111-1111-4111-8111-111111111111", role="Employee", status="active"):
     return SimpleNamespace(
         user_id=user_id, organization_id=organization_id,
@@ -66,8 +79,10 @@ def client(monkeypatch):
         ],
     )
     audit = FakeAuditRepository()
+    profiles = FakeUserProfileRepository()
     monkeypatch.setattr(task_api, "_task_repository", repository)
     monkeypatch.setattr(task_api, "_organization_repository", organizations)
+    monkeypatch.setattr(task_api, "_user_profile_repository", profiles)
     monkeypatch.setattr(task_api, "_audit_log_repository", audit)
     monkeypatch.setattr(
         task_api, "get_request_principal",
@@ -395,8 +410,8 @@ def test_hr_manager_assignee_roster_contains_only_active_employees_in_authorized
     )
     assert response.status_code == 200
     assert response.json() == [
-        {"user_id": "employee-1"},
-        {"user_id": "employee-2"},
+        {"user_id": "employee-1", "display_name": "Employee One"},
+        {"user_id": "employee-2", "display_name": "employee-2"},
     ]
 
 
@@ -434,7 +449,7 @@ def test_administrator_can_read_assignee_roster_for_active_org(client):
         "/api/tasks/assignees?organization_id=22222222-2222-4222-8222-222222222222"
     )
     assert response.status_code == 200
-    assert response.json() == [{"user_id": "employee-2"}]
+    assert response.json() == [{"user_id": "employee-2", "display_name": "employee-2"}]
 
 
 def test_assignee_roster_rejects_invalid_organization_id(client):
