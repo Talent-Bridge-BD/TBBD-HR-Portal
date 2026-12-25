@@ -8,11 +8,11 @@ azure-storage-blob
 
 python-multipart
 
-openai>=3.67.0,<4.0
+openai>=3.74.1,<4.0
 
 PyJWT[crypto]
 azure-communication-email==1.1.0
 
 reportlab>=5.1.3,<6.0
 
-mcp==2.3.0
+mcp==2.4.0
