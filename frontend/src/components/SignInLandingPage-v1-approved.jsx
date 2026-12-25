@@ -29,7 +29,7 @@ export default function WorkplaceHub({
       title: 'New Candidate Registration',
       label: 'New Candidates',
       description: 'Create your recruitment profile and get started.',
-      cta: 'Register as a Candidate',
+      cta: 'Register as Candidate',
       href: candidateRegistrationUrl,
       icon: 'register',
       theme: 'green',

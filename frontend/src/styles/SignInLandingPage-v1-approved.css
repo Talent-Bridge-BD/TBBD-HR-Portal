@@ -906,3 +906,95 @@
     white-space: nowrap;
   }
 }
+
+/* MOBILE CTA FINAL APPROVED OVERRIDE */
+@media (max-width: 760px) {
+  .workplace-hub-card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .workplace-hub-card-actions .workplace-hub-card-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    box-sizing: border-box;
+    font-size: 12px;
+    padding: 6px;
+    white-space: nowrap;
+  }
+}
+
+/* FINAL MOBILE CTA DIMENSIONS — APPROVED */
+@media (max-width: 760px) {
+
+  /* Candidate, Registration and Microsoft sign-in */
+  .workplace-hub-card--blue .workplace-hub-card-cta,
+  .workplace-hub-card--green .workplace-hub-card-cta,
+  .workplace-hub-card--orange .workplace-hub-card-cta {
+    width: 155px !important;
+    min-width: 155px !important;
+    max-width: 100%;
+    height: 40px !important;
+    min-height: 40px !important;
+    box-sizing: border-box;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+
+  /* Employer: two distinct fixed-width buttons */
+  .workplace-hub-card--purple .workplace-hub-card-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px !important;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta {
+    flex: 0 0 110px !important;
+    width: 110px !important;
+    min-width: 110px !important;
+    max-width: 110px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    box-sizing: border-box;
+    padding: 6px 4px;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+
+  /* Hide both Employer arrows */
+  .workplace-hub-card--purple .workplace-hub-card-actions .workplace-hub-card-cta span {
+    display: none !important;
+  }
+}
+
+/* MOBILE PRIMARY CTA — TEXT TO ARROW GAP */
+@media (max-width: 760px) {
+  .workplace-hub-card--blue .workplace-hub-card-cta,
+  .workplace-hub-card--green .workplace-hub-card-cta,
+  .workplace-hub-card--orange .workplace-hub-card-cta {
+    gap: 4px !important;
+  }
+}
+
+/* MOBILE BANNER TEXT — MOVE UP 2PX */
+@media (max-width: 760px) {
+  .workplace-hub-hero-overlay {
+    translate: 0 -2px !important;
+  }
+}
