@@ -19,6 +19,7 @@ from repositories.audit_logs import AuditLogRepository
 from repositories.organization import SqlOrganizationRepository
 
 from repositories.tasks import SqlTaskRepository
+from repositories.user_profile import SqlUserProfileRepository
 
 from repositories.external_identity import SqlExternalIdentityMappingRepository
 
@@ -59,6 +60,7 @@ router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 _task_repository = SqlTaskRepository()
 
 _organization_repository = SqlOrganizationRepository()
+_user_profile_repository = SqlUserProfileRepository()
 
 _identity_mapping_repository = SqlExternalIdentityMappingRepository(
 
@@ -459,13 +461,31 @@ def list_task_assignees(organization_id: str, request: Request):
         raise HTTPException(status_code=403, detail="User is not authorized for this organization")
 
     members = _organization_repository.list_members(organization_id)
-    return [
-        {"user_id": str(item.user_id)}
+    user_ids = [
+        str(item.user_id)
         for item in members
         if str(getattr(item, "status", "")).casefold() == "active"
         and str(getattr(item, "role", "")).casefold() == "employee"
         and getattr(item, "user_id", None)
     ]
+
+    profiles = {}
+    if user_ids:
+        try:
+            profiles = _user_profile_repository.get_profiles(user_ids)
+        except Exception:
+            logger.exception("Unable to load task assignee profile names")
+
+    result = []
+    for user_id in user_ids:
+        profile = profiles.get(user_id)
+        full_name = str(getattr(profile, "full_name", "") or "").strip()
+        result.append({
+            "user_id": user_id,
+            "display_name": full_name or user_id,
+        })
+
+    return result
 
 
 @router.get("/{task_id}")

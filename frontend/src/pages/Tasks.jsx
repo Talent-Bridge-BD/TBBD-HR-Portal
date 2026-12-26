@@ -158,7 +158,7 @@ export default function Tasks({ auth }) {
           <label>Description<textarea maxLength={10000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
           <label>Assign to<select required value={assignee} onChange={(event) => setAssignee(event.target.value)}>
             <option value="">Select an active employee</option>
-            {assignees.map((employee) => <option key={employee.user_id} value={employee.user_id}>{employee.user_id}</option>)}
+            {assignees.map((employee) => <option key={employee.user_id} value={employee.user_id}>{employee.display_name || employee.user_id}</option>)}
           </select></label>
           <label>Priority<select value={priority} onChange={(event) => setPriority(event.target.value)}>
             <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>

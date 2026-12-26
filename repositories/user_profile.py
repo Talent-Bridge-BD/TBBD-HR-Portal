@@ -135,6 +135,41 @@ class SqlUserProfileRepository(UserProfileRepository):
                 return None
             return self._row_to_profile(row)
 
+    def get_profiles(self, user_ids: list[str]) -> dict[str, UserProfile]:
+        normalized_ids = list(dict.fromkeys(
+            str(user_id).strip()
+            for user_id in user_ids
+            if user_id and str(user_id).strip()
+        ))
+        profiles: dict[str, UserProfile] = {}
+
+        # Keep batches below SQL Server's 2,100-parameter limit.
+        for start in range(0, len(normalized_ids), 1000):
+            batch = normalized_ids[start:start + 1000]
+            placeholders = ", ".join("?" for _ in batch)
+            sql = f"""
+                SELECT
+                    user_id,
+                    full_name,
+                    primary_email,
+                    phone,
+                    office_phone,
+                    organization_email,
+                    created_at,
+                    updated_at
+                FROM dbo.user_profiles
+                WHERE user_id IN ({placeholders})
+            """
+
+            with self._connection() as connection:
+                cursor = connection.cursor()
+                cursor.execute(sql, *batch)
+                for row in cursor.fetchall():
+                    profile = self._row_to_profile(row)
+                    profiles[str(profile.user_id)] = profile
+
+        return profiles
+
     def save_profile(self, profile: UserProfile) -> UserProfile:
         with self._connection() as connection:
             cursor = connection.cursor()
