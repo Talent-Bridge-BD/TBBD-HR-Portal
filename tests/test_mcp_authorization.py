@@ -13,14 +13,23 @@ PROTOCOL_VERSION = LATEST_HANDSHAKE_VERSION
 TOOL_NAME = "Semantic_Hybrid_Search"
 
 
-def make_principal(role=None, tenant_id=ALLOWED_TENANT, groups=None):
+def make_principal(
+    role=None,
+    tenant_id=ALLOWED_TENANT,
+    groups=None,
+    scopes="access_as_user",
+):
     return {
         "id": "test-user-001",
         "object_id": "test-object-001",
         "tenant_id": tenant_id,
         "roles": [role] if role else [],
         "groups": list(groups or []),
-        "claims": [],
+        "claims": (
+            [{"typ": "scp", "val": scopes}]
+            if isinstance(scopes, str) and scopes
+            else []
+        ),
     }
 
 
@@ -156,6 +165,26 @@ def test_mcp_rejects_foreign_tenant(client, monkeypatch):
 
     response = client.post("/mcp/", json={"method": "tools/list"})
 
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "scopes",
+    [None, "", "openid profile", "access_as_user_extra"],
+)
+def test_mcp_rejects_missing_or_incorrect_delegated_scope(
+    client,
+    monkeypatch,
+    scopes,
+):
+    principal = make_principal("Administrator", scopes=scopes)
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: principal,
+    )
+
+    response = client.post("/mcp/", json={"method": "tools/list"})
     assert response.status_code == 403
 
 

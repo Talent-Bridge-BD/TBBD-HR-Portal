@@ -491,6 +491,7 @@ def test_entra_principal_rejects_tokens_from_other_tenants(
         "iss": local_auth.ENTRA_ISSUER,
         "groups": ["2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"],
         "roles": [],
+        "scp": "access_as_user",
     }
 
     monkeypatch.setattr(
@@ -519,3 +520,7 @@ def test_entra_principal_rejects_tokens_from_other_tenants(
             "2a75a7c1-e9b8-4c2d-aaed-aeba636a8a66"
         ]
         assert principal["roles"] == []
+        assert {
+            "typ": "scp",
+            "val": "access_as_user",
+        } in principal["claims"]
