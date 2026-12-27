@@ -380,3 +380,39 @@ def test_employer_external_principal_rejects_missing_audience():
     }
 
     assert local_auth.is_employer_external_principal(principal) is False
+
+
+def test_entra_principal_preserves_validated_delegated_scope(monkeypatch):
+    class FakeSigningKey:
+        key = "test-signing-key"
+
+    class FakeJWKClient:
+        def __init__(self, url):
+            pass
+
+        def get_signing_key_from_jwt(self, token):
+            return FakeSigningKey()
+
+    monkeypatch.setattr(
+        local_auth.jwt,
+        "PyJWKClient",
+        FakeJWKClient,
+    )
+    monkeypatch.setattr(
+        local_auth.jwt,
+        "decode",
+        lambda *args, **kwargs: {
+            "oid": "test-object-id",
+            "tid": local_auth.TBBD_TENANT_ID,
+            "scp": "access_as_user User.Read",
+        },
+    )
+
+    request = make_request({"Authorization": "Bearer test-token"})
+    principal = local_auth._get_entra_principal(request)
+
+    assert principal is not None
+    assert {
+        "typ": "scp",
+        "val": "access_as_user User.Read",
+    } in principal["claims"]

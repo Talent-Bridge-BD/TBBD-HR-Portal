@@ -63,7 +63,9 @@ from api.administrator_notifications import (
     router as administrator_notifications_router
 )
 
-app = FastAPI()
+from services.mcp_server import asgi_app as mcp_asgi_app, lifespan as mcp_lifespan
+
+app = FastAPI(lifespan=mcp_lifespan)
 logger = logging.getLogger(__name__)
 
 
@@ -810,135 +812,4 @@ Important rules:
     return (answer or "").strip()
 
 
-@app.post("/mcp")
-async def handle_mcp(request: Request):
-    # Authenticate before parsing or dispatching either MCP method.
-    principal = get_request_principal(request)
-    if not principal:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication is required.",
-        )
-
-    # Only identities from the TBBD workforce tenant are eligible.
-    if str(principal.get("tenant_id") or "").casefold() != (
-        TBBD_TENANT_ID.casefold()
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="This identity is not authorized to use the workplace search.",
-        )
-
-    # External employer identities are explicitly outside this allowlist.
-    if is_employer_external_principal(principal):
-        raise HTTPException(
-            status_code=403,
-            detail="This identity is not authorized to use the workplace search.",
-        )
-
-    authorization_context = build_authorization_context_from_principal(
-        principal,
-        memberships=(),
-    )
-    if not has_any_role(
-        authorization_context,
-        {"Administrator", "HR Manager"},
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="This identity is not authorized to use the workplace search.",
-        )
-
-    request_id = 1
-    try:
-        body = await request.json()
-        if not isinstance(body, dict):
-            return {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "error": "Invalid request.",
-            }
-
-        request_id = body.get("id", 1)
-        method = body.get("method")
-
-        if method == "tools/list":
-            return {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "result": {
-                    "tools": [
-                        {
-                            "name": "Semantic_Hybrid_Search",
-                            "description": (
-                                "Search TBBD HR policy documents in "
-                                "Azure AI Search and return relevant "
-                                "policy sources and snippets."
-                            ),
-                            "input_schema": {
-                                "type": "object",
-                                "properties": {
-                                    "query": {
-                                        "type": "string",
-                                        "description": (
-                                            "The employee's HR-related "
-                                            "question to search for."
-                                        ),
-                                    }
-                                },
-                                "required": ["query"],
-                            },
-                        }
-                    ]
-                },
-            }
-
-        if method == "tools/call":
-            params = body.get("params", {})
-            if not isinstance(params, dict):
-                params = {}
-            arguments = params.get("arguments", {})
-            if not isinstance(arguments, dict):
-                arguments = {}
-
-            raw_query = arguments.get("query", "")
-            query = raw_query.strip() if isinstance(raw_query, str) else ""
-            if not query:
-                return {
-                    "jsonrpc": "2.0",
-                    "id": request_id,
-                    "error": "Query is required.",
-                }
-
-            results = search_hr_documents(query)
-            answer = generate_workplace_answer(query, results)
-            return {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "result": {
-                    "answer": answer,
-                    "content": results,
-                },
-            }
-
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "error": "Unknown method.",
-        }
-
-    except requests.HTTPError:
-        logger.exception("MCP Azure AI Search request failed.")
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "error": "The workplace knowledge search is temporarily unavailable.",
-        }
-    except Exception:
-        logger.exception("MCP request failed.")
-        return {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "error": "The workplace assistant could not process this request.",
-        }
-
+app.mount("/mcp", mcp_asgi_app)

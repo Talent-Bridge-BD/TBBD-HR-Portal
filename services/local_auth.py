@@ -239,6 +239,12 @@ def _get_entra_principal(request: Request) -> Optional[dict]:
         for role in roles
     )
 
+    delegated_scopes = claims.get("scp")
+    if isinstance(delegated_scopes, str) and delegated_scopes.strip():
+        principal_claims.append(
+            {"typ": "scp", "val": delegated_scopes}
+        )
+
     principal_claims.extend(
         [
             {"typ": "oid", "val": str(principal_id)},
