@@ -54,8 +54,29 @@ def _allowed_origins():
     ]
 
 
+def _has_required_scope(principal):
+    if not isinstance(principal, dict):
+        return False
+
+    claims = principal.get("claims")
+    if not isinstance(claims, list):
+        return False
+
+    for claim in claims:
+        if not isinstance(claim, dict):
+            continue
+        if str(claim.get("typ") or "").casefold() != "scp":
+            continue
+
+        value = claim.get("val")
+        if isinstance(value, str) and "access_as_user" in value.split():
+            return True
+
+    return False
+
+
 def _authorized_principal(principal):
-    if not principal:
+    if not principal or not _has_required_scope(principal):
         return False
 
     # Import lazily to avoid a circular import with main.py.
