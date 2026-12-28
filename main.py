@@ -637,5 +637,24 @@ Important rules:
     return (answer or "").strip()
 
 
+class _MCPExactPathNormalizationMiddleware:
+    """Normalize /mcp internally to avoid a redirect for MCP POST requests."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path") == "/mcp":
+            scope = dict(scope)
+            scope["path"] = "/mcp/"
+            if scope.get("raw_path") == b"/mcp":
+                scope["raw_path"] = b"/mcp/"
+
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_MCPExactPathNormalizationMiddleware)
+
+
 app.mount("/mcp", mcp_asgi_app)
 
