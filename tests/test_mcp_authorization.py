@@ -11,6 +11,7 @@ ALLOWED_TENANT = main.TBBD_TENANT_ID
 from mcp_types.version import LATEST_HANDSHAKE_VERSION
 PROTOCOL_VERSION = LATEST_HANDSHAKE_VERSION
 TOOL_NAME = "Semantic_Hybrid_Search"
+ACCESS_TOOL_NAME = "Get_My_Access"
 
 
 def make_principal(
@@ -31,6 +32,73 @@ def make_principal(
             else []
         ),
     }
+
+
+@pytest.fixture(autouse=True)
+def stub_mcp_authorization_context(monkeypatch):
+    """Keep transport tests independent from Azure SQL and identity providers."""
+    def resolve(principal):
+        if not isinstance(principal, dict):
+            return None
+
+        tenant_id = str(principal.get("tenant_id") or "")
+        is_employer = main.is_employer_external_principal(principal)
+        is_candidate = (
+            principal.get("identity_provider") == "candidate_external_id"
+            and tenant_id.casefold() == main.TBBD_EXTERNAL_ID_TENANT_ID.casefold()
+        )
+        if (
+            tenant_id.casefold() != main.TBBD_TENANT_ID.casefold()
+            and not is_employer
+            and not is_candidate
+        ):
+            return None
+
+        normalized = dict(principal)
+        if is_employer:
+            normalized["roles"] = [
+                role for role in normalized.get("roles", [])
+                if role in {"Employer Manager", "Employer"}
+            ]
+            normalized["claims"] = [
+                claim for claim in normalized.get("claims", [])
+                if not (
+                    isinstance(claim, dict)
+                    and claim.get("typ") in {"role", "roles"}
+                    and claim.get("val") not in {"Employer Manager", "Employer"}
+                )
+            ]
+        elif is_candidate:
+            normalized["roles"] = []
+            normalized["claims"] = [
+                claim for claim in normalized.get("claims", [])
+                if not (
+                    isinstance(claim, dict)
+                    and claim.get("typ") in {"role", "roles"}
+                )
+            ]
+            if normalized.get("test_candidate_active"):
+                normalized["roles"] = ["Candidate"]
+        context = main.build_authorization_context_from_principal(
+            normalized,
+            memberships=(),
+        )
+        roles = set(context.roles)
+        if (
+            not roles
+            and tenant_id.casefold() == main.TBBD_TENANT_ID.casefold()
+            and not is_employer
+            and not is_candidate
+        ):
+            roles.add("Employee")
+        resolved = main.build_authorization_context(
+            user_id=str(normalized.get("id") or ""),
+            roles=roles,
+            memberships=(),
+        )
+        return resolved if resolved.roles else None
+
+    monkeypatch.setattr(main, "get_mcp_authorization_context", resolve)
 
 
 @pytest.fixture(scope="module")
@@ -137,21 +205,53 @@ def test_mcp_rejects_unauthenticated_requests(client, monkeypatch, method):
     assert response.status_code == 401
 
 
-@pytest.mark.parametrize("method", ["tools/list", "tools/call"])
 @pytest.mark.parametrize(
     "role",
     ["Candidate", "Employer", "Employer Manager", "Employee"],
 )
-def test_mcp_rejects_unauthorized_roles(client, monkeypatch, method, role):
+def test_non_hr_roles_can_list_only_their_access_tool(client, monkeypatch, role):
     monkeypatch.setattr(
         main,
         "get_request_principal",
         lambda request: make_principal(role),
     )
 
-    response = client.post("/mcp/", json={"method": method})
+    response, payload = mcp_request(client, None, "tools/list")
 
-    assert response.status_code == 403
+    assert response.status_code == 200
+    names = [tool["name"] for tool in payload["result"]["tools"]]
+    assert names == [ACCESS_TOOL_NAME]
+    assert TOOL_NAME not in names
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["Administrator", "HR Manager", "Employee", "Employer Manager", "Employer", "Candidate"],
+)
+def test_access_tool_reports_only_the_authenticated_user_roles(
+    client,
+    monkeypatch,
+    role,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal(role),
+    )
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "tools/call",
+        {"name": ACCESS_TOOL_NAME, "arguments": {}},
+    )
+
+    assert response.status_code == 200
+    result = payload["result"]["structuredContent"]
+    assert result["access"] == "active"
+    assert result["roles"] == [role]
+
+
 
 
 def test_mcp_rejects_foreign_tenant(client, monkeypatch):
@@ -246,8 +346,13 @@ def test_mcp_session_rejects_identity_change_before_tool_call(
         },
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 200
     assert search_called is False
+    payload = parse_sse(response)
+    assert payload["result"]["isError"] is True
+    assert "not authorized for this tool" in (
+        payload["result"]["content"][0]["text"]
+    )
 
 
 @pytest.mark.parametrize(
