@@ -193,7 +193,7 @@ def _get_entra_principal(request: Request) -> Optional[dict]:
             token,
             signing_key.key,
             algorithms=["RS256"],
-            audience=TBBD_CLIENT_ID,
+            audience=[TBBD_CLIENT_ID, "api://" + TBBD_CLIENT_ID],
             issuer=ENTRA_ISSUER,
             options={
                 "require": ["exp", "iat"],

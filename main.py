@@ -635,6 +635,11 @@ app.mount(
 )
 
 
+@app.get("/favicon.png", include_in_schema=False)
+def favicon():
+    return FileResponse(DIST_DIR / "favicon.png")
+
+
 @app.get("/")
 def home():
     return FileResponse(DIST_DIR / "index.html")
@@ -811,5 +816,23 @@ Important rules:
     answer = response.choices[0].message.content
     return (answer or "").strip()
 
+
+class _MCPExactPathNormalizationMiddleware:
+    """Normalize /mcp internally so Starlette does not issue a 307 redirect."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path") == "/mcp":
+            scope = dict(scope)
+            scope["path"] = "/mcp/"
+            if scope.get("raw_path") == b"/mcp":
+                scope["raw_path"] = b"/mcp/"
+
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_MCPExactPathNormalizationMiddleware)
 
 app.mount("/mcp", mcp_asgi_app)
