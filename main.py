@@ -555,9 +555,9 @@ def get_mcp_authorization_context(principal):
     authorization_principal["id"] = user_id
 
     # External identities cannot assert internal workforce roles through
-    # their own tenant's role claims. Employer roles come from recognized
-    # employer groups and active application memberships. Candidate access
-    # comes only from an active application-managed Candidate assignment.
+    # their own tenant's role or group claims. Employer roles come from
+    # active application memberships. Candidate access comes only from an
+    # active application-managed Candidate assignment.
     if is_candidate_identity or is_employer_identity:
         authorization_principal["roles"] = []
         authorization_principal["groups"] = []
