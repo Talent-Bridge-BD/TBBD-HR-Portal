@@ -558,30 +558,16 @@ def get_mcp_authorization_context(principal):
     # their own tenant's role claims. Employer roles come from recognized
     # employer groups and active application memberships. Candidate access
     # comes only from an active application-managed Candidate assignment.
-    if is_candidate_identity:
+    if is_candidate_identity or is_employer_identity:
         authorization_principal["roles"] = []
+        authorization_principal["groups"] = []
         authorization_principal["claims"] = [
             claim
             for claim in (authorization_principal.get("claims") or [])
             if not (
                 isinstance(claim, dict)
-                and str(claim.get("typ") or "").casefold() in {"role", "roles"}
-            )
-        ]
-    elif is_employer_identity:
-        authorization_principal["roles"] = [
-            role
-            for role in (authorization_principal.get("roles") or [])
-            if normalize_role(role) in {"Employer Manager", "Employer"}
-        ]
-        authorization_principal["claims"] = [
-            claim
-            for claim in (authorization_principal.get("claims") or [])
-            if not (
-                isinstance(claim, dict)
-                and str(claim.get("typ") or "").casefold() in {"role", "roles"}
-                and normalize_role(claim.get("val"))
-                not in {"Employer Manager", "Employer"}
+                and str(claim.get("typ") or "").casefold()
+                in {"role", "roles", "group", "groups"}
             )
         ]
 
