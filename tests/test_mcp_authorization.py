@@ -563,3 +563,104 @@ def test_mcp_rejects_configured_employer_external_identity(
     response = client.post("/mcp/", json={"method": "tools/list"})
 
     assert response.status_code == 403
+
+
+def _stub_mcp_repositories(
+    monkeypatch,
+    *,
+    memberships=(),
+    candidate_status=None,
+    profile=None,
+    application_user_id=None,
+):
+    monkeypatch.setattr(
+        main,
+        "_resolve_application_user_id",
+        lambda principal: application_user_id or principal["id"],
+    )
+    monkeypatch.setattr(
+        main._organization_repository,
+        "get_active_memberships",
+        lambda user_id: list(memberships),
+    )
+    monkeypatch.setattr(
+        main._user_profile_repository,
+        "get_by_email",
+        lambda email: profile,
+    )
+    monkeypatch.setattr(
+        main._application_role_assignment_repository,
+        "assignment_status",
+        lambda principal_id, role: candidate_status,
+    )
+
+
+def test_mcp_context_resolves_workforce_employee_fallback(monkeypatch):
+    _stub_mcp_repositories(monkeypatch)
+
+    context = main.get_mcp_authorization_context(
+        make_principal(role=None)
+    )
+
+    assert context is not None
+    assert context.roles == frozenset({"Employee"})
+
+
+def test_mcp_context_requires_active_candidate_assignment(monkeypatch):
+    principal = make_principal(
+        "Candidate",
+        tenant_id=main.TBBD_EXTERNAL_ID_TENANT_ID,
+    )
+    principal["identity_provider"] = "candidate_external_id"
+    _stub_mcp_repositories(monkeypatch, candidate_status="active")
+
+    context = main.get_mcp_authorization_context(principal)
+
+    assert context is not None
+    assert context.roles == frozenset({"Candidate"})
+
+
+def test_mcp_context_does_not_trust_external_employer_role_claims(monkeypatch):
+    principal = make_principal(
+        "Administrator",
+        tenant_id=main.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+    )
+    principal["object_id"] = "employer-object-001"
+    principal["audiences"] = [
+        local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+    ]
+    _stub_mcp_repositories(monkeypatch, memberships=())
+
+    context = main.get_mcp_authorization_context(principal)
+
+    assert context is None
+
+
+def test_mcp_context_resolves_employer_role_from_active_membership(monkeypatch):
+    from types import SimpleNamespace
+
+    principal = make_principal(
+        "Administrator",
+        tenant_id=main.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
+    )
+    principal["object_id"] = "employer-object-001"
+    principal["audiences"] = [
+        local_auth.TBBD_EMPLOYER_EXTERNAL_ID_CLIENT_ID,
+    ]
+    membership = SimpleNamespace(
+        user_id="application-user-001",
+        organization_id="organization-001",
+        role="Employer Manager",
+        status="active",
+    )
+    _stub_mcp_repositories(
+        monkeypatch,
+        memberships=[membership],
+        application_user_id="application-user-001",
+    )
+
+    context = main.get_mcp_authorization_context(principal)
+
+    assert context is not None
+    assert context.roles == frozenset({"Employer Manager"})
+    assert context.organization_ids == frozenset({"organization-001"})
