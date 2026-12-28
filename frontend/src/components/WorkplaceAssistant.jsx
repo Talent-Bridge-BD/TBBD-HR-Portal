@@ -71,7 +71,7 @@ async function searchWorkplaceKnowledge(query, loginHint) {
         version: '1.0.0',
       },
     },
-  }, loginHint)
+  }, {}, loginHint)
 
   const sessionId = initialization.sessionId
   const negotiatedVersion =
