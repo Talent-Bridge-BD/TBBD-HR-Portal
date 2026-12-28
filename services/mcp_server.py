@@ -21,7 +21,20 @@ logger = logging.getLogger(__name__)
 
 TOOL_NAME = "Semantic_Hybrid_Search"
 MAX_QUERY_LENGTH = 2000
-ALLOWED_ROLES = {"Administrator", "HR Manager"}
+INTERNAL_SEARCH_ROLES = frozenset({"Administrator", "HR Manager"})
+ALL_ASSISTANT_ROLES = frozenset({
+    "Administrator",
+    "HR Manager",
+    "Employee",
+    "Employer Manager",
+    "Employer",
+    "Candidate",
+})
+ACCESS_TOOL_NAME = "Get_My_Access"
+TOOL_ROLE_PERMISSIONS = {
+    TOOL_NAME: INTERNAL_SEARCH_ROLES,
+    ACCESS_TOOL_NAME: ALL_ASSISTANT_ROLES,
+}
 
 
 def _allowed_hosts():
@@ -75,26 +88,28 @@ def _has_required_scope(principal):
     return False
 
 
-def _authorized_principal(principal):
+def _authorization_context(principal):
     if not principal or not _has_required_scope(principal):
-        return False
+        return None
 
     # Import lazily to avoid a circular import with main.py.
     import main
 
-    tenant_id = str(principal.get("tenant_id") or "")
-    if tenant_id.casefold() != main.TBBD_TENANT_ID.casefold():
+    try:
+        return main.get_mcp_authorization_context(principal)
+    except Exception:
+        logger.exception("MCP authorization context resolution failed.")
+        return None
+
+
+def _has_tool_permission(context, tool_name):
+    if context is None:
         return False
 
-    if main.is_employer_external_principal(principal):
-        return False
+    permitted_roles = TOOL_ROLE_PERMISSIONS.get(tool_name, frozenset())
+    import main
 
-    authorization_context = main.build_authorization_context_from_principal(
-        principal,
-        memberships=(),
-    )
-
-    return main.has_any_role(authorization_context, ALLOWED_ROLES)
+    return main.has_any_role(context, permitted_roles)
 
 
 class MCPAuthenticationASGI:
@@ -138,7 +153,7 @@ class MCPAuthenticationASGI:
             await response(scope, receive, send)
             return
 
-        if not _authorized_principal(principal):
+        if _authorization_context(principal) is None:
             response = JSONResponse(
                 {
                     "detail": (
@@ -155,77 +170,113 @@ class MCPAuthenticationASGI:
         await self.app(scope, receive, send)
 
 
-def _request_is_authorized(ctx):
+def _request_authorization_context(ctx):
     request = getattr(ctx, "request", None)
     if request is None:
-        return False
+        return None
 
     principal = getattr(request.state, "mcp_principal", None)
-    return _authorized_principal(principal)
+    return _authorization_context(principal)
 
 
 async def _list_tools(ctx, params):
-    if not _request_is_authorized(ctx):
+    authorization_context = _request_authorization_context(ctx)
+    if authorization_context is None:
         return types.ListToolsResult(tools=[])
 
-    return types.ListToolsResult(
-        tools=[
-        types.Tool(
-            name=TOOL_NAME,
-            description=(
-                "Search TBBD HR policy documents in Azure AI Search "
-                "and return an answer based only on retrieved "
-                "workplace policy excerpts."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "maxLength": MAX_QUERY_LENGTH,
-                        "description": (
-                            "The employee's HR-related question."
-                        ),
-                    }
+    available_tools = []
+    if _has_tool_permission(authorization_context, ACCESS_TOOL_NAME):
+        available_tools.append(
+            types.Tool(
+                name=ACCESS_TOOL_NAME,
+                description=(
+                    "Return the authenticated user's currently resolved "
+                    "TBBD Workplace Assistant role categories. Does not expose "
+                    "other users' or organization members' information."
+                ),
+                inputSchema={
+                    "type": "object",
+                    "properties": {},
                 },
-                "required": ["query"],
-            },
+            )
         )
-        ]
-    )
+
+    if _has_tool_permission(authorization_context, TOOL_NAME):
+        available_tools.insert(
+            0,
+            types.Tool(
+                name=TOOL_NAME,
+                description=(
+                    "Search TBBD internal HR policy documents in Azure AI Search "
+                    "and return an answer based only on retrieved workplace "
+                    "policy excerpts. Restricted to Administrators and HR Managers "
+                    "until document-level audience filtering is available."
+                ),
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "maxLength": MAX_QUERY_LENGTH,
+                            "description": "The internal HR policy question.",
+                        }
+                    },
+                    "required": ["query"],
+                },
+            ),
+        )
+
+    return types.ListToolsResult(tools=available_tools)
 
 
 async def _call_tool(ctx, params):
-    if not _request_is_authorized(ctx):
+    authorization_context = _request_authorization_context(ctx)
+    if authorization_context is None:
         return types.CallToolResult(
             isError=True,
-            content=[
-                types.TextContent(text="This identity is not authorized.")
-            ],
+            content=[types.TextContent(text="This identity is not authorized.")],
         )
 
-    if params.name != TOOL_NAME:
+    if params.name not in TOOL_ROLE_PERMISSIONS:
         return types.CallToolResult(
             isError=True,
             content=[types.TextContent(text="Unknown tool.")],
+        )
+
+    if not _has_tool_permission(authorization_context, params.name):
+        return types.CallToolResult(
+            isError=True,
+            content=[types.TextContent(text="This identity is not authorized for this tool.")],
+        )
+
+    if params.name == ACCESS_TOOL_NAME:
+        roles = sorted(
+            authorization_context.roles.intersection(ALL_ASSISTANT_ROLES)
+        )
+        return types.CallToolResult(
+            content=[
+                types.TextContent(
+                    text="Your TBBD Workplace Assistant access is active."
+                )
+            ],
+            structuredContent={
+                "access": "active",
+                "roles": roles,
+            },
         )
 
     arguments = params.arguments or {}
     if not isinstance(arguments, dict):
         return types.CallToolResult(
             isError=True,
-            content=[
-                types.TextContent(text="Invalid tool arguments.")
-            ],
+            content=[types.TextContent(text="Invalid tool arguments.")],
         )
 
     raw_query = arguments.get("query")
     if not isinstance(raw_query, str) or not raw_query.strip():
         return types.CallToolResult(
             isError=True,
-            content=[
-                types.TextContent(text="Query is required.")
-            ],
+            content=[types.TextContent(text="Query is required.")],
         )
 
     query = raw_query.strip()
@@ -235,7 +286,8 @@ async def _call_tool(ctx, params):
             content=[types.TextContent(text="Query is too long.")],
         )
 
-    # Reuse the existing portal search and approved-answer functions.
+    # Internal HR search remains limited to roles whose existing access is
+    # established. External and employee search awaits document-level ACLs.
     import main
 
     try:
@@ -264,10 +316,7 @@ async def _call_tool(ctx, params):
             isError=True,
             content=[
                 types.TextContent(
-                    text=(
-                        "The workplace knowledge search is "
-                        "temporarily unavailable."
-                    )
+                    text="The workplace knowledge search is temporarily unavailable."
                 )
             ],
         )
@@ -278,10 +327,7 @@ async def _call_tool(ctx, params):
             isError=True,
             content=[
                 types.TextContent(
-                    text=(
-                        "The workplace assistant could not "
-                        "process this request."
-                    )
+                    text="The workplace assistant could not process this request."
                 )
             ],
         )
