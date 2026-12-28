@@ -9,7 +9,7 @@ const suggestedQuestions = [
   'Where can I find workplace policies?'
 ]
 
-export default function WorkplaceAssistantPage() {
+export default function WorkplaceAssistantPage({ auth }) {
   const [selectedQuestion, setSelectedQuestion] = useState('')
   return (
     <>
@@ -45,7 +45,7 @@ export default function WorkplaceAssistantPage() {
           ))}
         </div>
 
-        <WorkplaceAssistant initialQuestion={selectedQuestion} />
+        <WorkplaceAssistant initialQuestion={selectedQuestion} loginHint={auth?.user?.email || ''} />
       </section>
     </>
   )
