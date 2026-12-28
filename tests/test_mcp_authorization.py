@@ -115,11 +115,12 @@ def mcp_request(client, principal, method, params=None):
     return response, parse_sse(response) if response.status_code == 200 else None
 
 
-def test_mcp_trailing_slash_route_does_not_redirect(client, monkeypatch):
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/"])
+def test_mcp_endpoint_paths_do_not_redirect(client, monkeypatch, path):
     monkeypatch.setattr(main, "get_request_principal", lambda request: None)
 
     response = client.post(
-        "/mcp/",
+        path,
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
         follow_redirects=False,
     )
