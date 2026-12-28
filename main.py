@@ -572,6 +572,22 @@ def get_mcp_authorization_context(principal):
                 in {"role", "roles", "group", "groups"}
             )
         ]
+    else:
+        authorization_principal["roles"] = [
+            role
+            for role in (authorization_principal.get("roles") or [])
+            if normalize_role(role) != "Candidate"
+        ]
+        authorization_principal["claims"] = [
+            claim
+            for claim in (authorization_principal.get("claims") or [])
+            if not (
+                isinstance(claim, dict)
+                and str(claim.get("typ") or "").casefold()
+                in {"role", "roles"}
+                and normalize_role(claim.get("val")) == "Candidate"
+            )
+        ]
 
     context = build_authorization_context_from_principal(
         authorization_principal,
