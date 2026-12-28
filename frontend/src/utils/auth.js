@@ -224,7 +224,7 @@ export async function getCandidateCurrentUser() {
 }
 
 
-async function acquireMcpAccessToken(instance, request, initialize) {
+async function acquireMcpAccessToken(instance, request, initialize, loginHint = '') {
   await initialize()
 
   let account = instance.getActiveAccount()
@@ -232,6 +232,7 @@ async function acquireMcpAccessToken(instance, request, initialize) {
   if (!account) {
     const result = await instance.loginPopup({
       ...request,
+      ...(loginHint ? { loginHint } : {}),
       prompt: 'select_account',
     })
 
@@ -239,9 +240,13 @@ async function acquireMcpAccessToken(instance, request, initialize) {
       throw new Error('Workplace Assistant sign-in did not return an access token.')
     }
 
-    instance.setActiveAccount(result.account)
+    account = result.account
+    instance.setActiveAccount(account)
+    assertMcpAccountMatchesPortal(account, loginHint)
     return result.accessToken
   }
+
+  assertMcpAccountMatchesPortal(account, loginHint)
 
   try {
     const result = await instance.acquireTokenSilent({
@@ -251,6 +256,7 @@ async function acquireMcpAccessToken(instance, request, initialize) {
 
     if (result?.account) {
       instance.setActiveAccount(result.account)
+      assertMcpAccountMatchesPortal(result.account, loginHint)
     }
 
     return result.accessToken
@@ -266,9 +272,21 @@ async function acquireMcpAccessToken(instance, request, initialize) {
 
     if (result?.account) {
       instance.setActiveAccount(result.account)
+      assertMcpAccountMatchesPortal(result.account, loginHint)
     }
 
     return result.accessToken
+  }
+}
+
+function assertMcpAccountMatchesPortal(account, loginHint) {
+  const expected = String(loginHint || '').trim().toLowerCase()
+  const actual = String(account?.username || '').trim().toLowerCase()
+
+  if (expected && actual && expected !== actual) {
+    throw new Error(
+      'The Microsoft account selected for Workplace Assistant does not match the signed-in portal account. Please use the same work account.'
+    )
   }
 }
 
@@ -277,7 +295,7 @@ async function acquireMcpAccessToken(instance, request, initialize) {
  * access_as_user scope. Unlike ordinary portal API calls, MCP must not
  * silently fall back to the Easy Auth session cookie.
  */
-export async function authenticatedMcpFetch(url, options = {}) {
+export async function authenticatedMcpFetch(url, options = {}, loginHint = '') {
   const headers = new Headers(options.headers || {})
 
   const candidateMode =
@@ -288,11 +306,13 @@ export async function authenticatedMcpFetch(url, options = {}) {
         candidateMsalInstance,
         candidateLoginRequest,
         initializeCandidateMsal,
+        loginHint,
       )
     : await acquireMcpAccessToken(
         msalInstance,
         loginRequest,
         initializeMsal,
+        loginHint,
       )
 
   if (!accessToken) {
