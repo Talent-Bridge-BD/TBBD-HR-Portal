@@ -679,3 +679,31 @@ def test_mcp_context_resolves_employer_role_from_active_membership(
     assert context is not None
     assert context.roles == frozenset({"Employer Manager"})
     assert context.organization_ids == frozenset({"organization-001"})
+
+
+def test_mcp_context_does_not_trust_unassigned_workforce_candidate_role(
+    monkeypatch,
+    stub_mcp_authorization_context,
+):
+    _stub_mcp_repositories(monkeypatch, candidate_status="inactive")
+
+    context = stub_mcp_authorization_context(
+        make_principal("Candidate")
+    )
+
+    assert context is not None
+    assert context.roles == frozenset({"Employee"})
+
+
+def test_mcp_context_grants_workforce_candidate_only_when_assignment_active(
+    monkeypatch,
+    stub_mcp_authorization_context,
+):
+    _stub_mcp_repositories(monkeypatch, candidate_status="active")
+
+    context = stub_mcp_authorization_context(
+        make_principal("Candidate")
+    )
+
+    assert context is not None
+    assert context.roles == frozenset({"Candidate"})
