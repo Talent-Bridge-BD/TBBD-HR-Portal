@@ -37,6 +37,8 @@ def make_principal(
 @pytest.fixture(autouse=True)
 def stub_mcp_authorization_context(monkeypatch):
     """Keep transport tests independent from Azure SQL and identity providers."""
+    real_resolver = main.get_mcp_authorization_context
+
     def resolve(principal):
         if not isinstance(principal, dict):
             return None
@@ -99,6 +101,7 @@ def stub_mcp_authorization_context(monkeypatch):
         return resolved if resolved.roles else None
 
     monkeypatch.setattr(main, "get_mcp_authorization_context", resolve)
+    return real_resolver
 
 
 @pytest.fixture(scope="module")
@@ -595,10 +598,13 @@ def _stub_mcp_repositories(
     )
 
 
-def test_mcp_context_resolves_workforce_employee_fallback(monkeypatch):
+def test_mcp_context_resolves_workforce_employee_fallback(
+    monkeypatch,
+    stub_mcp_authorization_context,
+):
     _stub_mcp_repositories(monkeypatch)
 
-    context = main.get_mcp_authorization_context(
+    context = stub_mcp_authorization_context(
         make_principal(role=None)
     )
 
@@ -606,7 +612,10 @@ def test_mcp_context_resolves_workforce_employee_fallback(monkeypatch):
     assert context.roles == frozenset({"Employee"})
 
 
-def test_mcp_context_requires_active_candidate_assignment(monkeypatch):
+def test_mcp_context_requires_active_candidate_assignment(
+    monkeypatch,
+    stub_mcp_authorization_context,
+):
     principal = make_principal(
         "Candidate",
         tenant_id=main.TBBD_EXTERNAL_ID_TENANT_ID,
@@ -614,13 +623,16 @@ def test_mcp_context_requires_active_candidate_assignment(monkeypatch):
     principal["identity_provider"] = "candidate_external_id"
     _stub_mcp_repositories(monkeypatch, candidate_status="active")
 
-    context = main.get_mcp_authorization_context(principal)
+    context = stub_mcp_authorization_context(principal)
 
     assert context is not None
     assert context.roles == frozenset({"Candidate"})
 
 
-def test_mcp_context_does_not_trust_external_employer_role_claims(monkeypatch):
+def test_mcp_context_does_not_trust_external_employer_role_claims(
+    monkeypatch,
+    stub_mcp_authorization_context,
+):
     principal = make_principal(
         "Administrator",
         tenant_id=main.TBBD_EMPLOYER_EXTERNAL_ID_TENANT_ID,
@@ -631,12 +643,15 @@ def test_mcp_context_does_not_trust_external_employer_role_claims(monkeypatch):
     ]
     _stub_mcp_repositories(monkeypatch, memberships=())
 
-    context = main.get_mcp_authorization_context(principal)
+    context = stub_mcp_authorization_context(principal)
 
     assert context is None
 
 
-def test_mcp_context_resolves_employer_role_from_active_membership(monkeypatch):
+def test_mcp_context_resolves_employer_role_from_active_membership(
+    monkeypatch,
+    stub_mcp_authorization_context,
+):
     from types import SimpleNamespace
 
     principal = make_principal(
@@ -659,7 +674,7 @@ def test_mcp_context_resolves_employer_role_from_active_membership(monkeypatch):
         application_user_id="application-user-001",
     )
 
-    context = main.get_mcp_authorization_context(principal)
+    context = stub_mcp_authorization_context(principal)
 
     assert context is not None
     assert context.roles == frozenset({"Employer Manager"})
