@@ -495,6 +495,128 @@ def redirect_page():
     return FileResponse(DIST_DIR / "redirect.html")
 
 
+def get_mcp_authorization_context(principal):
+    """Resolve an MCP principal using the portal's canonical identity and role rules.
+
+    Employer identities require an active external identity mapping.
+    Candidate access requires an active application-managed Candidate assignment.
+    Workforce users without a more specific role retain the portal's Employee
+    fallback. Memberships are loaded for the canonical application user.
+    """
+    if not isinstance(principal, dict):
+        return None
+
+    principal_id = str(principal.get("id") or "").strip()
+    tenant_id = str(principal.get("tenant_id") or "").strip()
+    if not principal_id:
+        return None
+
+    is_employer_identity = is_employer_external_principal(principal)
+    is_candidate_identity = (
+        principal.get("identity_provider") == "candidate_external_id"
+        and tenant_id.casefold() == TBBD_EXTERNAL_ID_TENANT_ID.casefold()
+    )
+    is_workforce_identity = (
+        tenant_id.casefold() == TBBD_TENANT_ID.casefold()
+    )
+
+    if not (
+        is_workforce_identity
+        or is_employer_identity
+        or is_candidate_identity
+    ):
+        return None
+
+    try:
+        user_id = _resolve_application_user_id(principal)
+    except HTTPException:
+        return None
+
+    if not is_employer_identity:
+        email = str(principal.get("email") or "").strip()
+        if email:
+            try:
+                profile = _user_profile_repository.get_by_email(email)
+            except ValueError:
+                profile = None
+            if profile is not None:
+                user_id = str(profile.user_id)
+
+    if not user_id:
+        return None
+
+    try:
+        memberships = _organization_repository.get_active_memberships(user_id)
+    except Exception:
+        logger.exception("MCP authorization membership lookup failed.")
+        return None
+
+    authorization_principal = dict(principal)
+    authorization_principal["id"] = user_id
+
+    # Candidate is granted only by an active application-managed assignment,
+    # never by a role claim supplied by the external identity token.
+    if is_candidate_identity:
+        authorization_principal["roles"] = [
+            role
+            for role in (authorization_principal.get("roles") or [])
+            if normalize_role(role) != "Candidate"
+        ]
+        authorization_principal["claims"] = [
+            claim
+            for claim in (authorization_principal.get("claims") or [])
+            if not (
+                isinstance(claim, dict)
+                and str(claim.get("typ") or "").casefold() in {"role", "roles"}
+                and normalize_role(claim.get("val")) == "Candidate"
+            )
+        ]
+
+    context = build_authorization_context_from_principal(
+        authorization_principal,
+        memberships,
+    )
+    roles = set(context.roles)
+
+    try:
+        candidate_status = (
+            _application_role_assignment_repository.assignment_status(
+                str(principal_id),
+                "Candidate",
+            )
+        )
+    except Exception:
+        candidate_status = "unavailable"
+
+    if candidate_status == "active":
+        roles.add("Candidate")
+
+    if (
+        not roles
+        and is_workforce_identity
+        and not is_candidate_identity
+        and not is_employer_identity
+    ):
+        roles.add("Employee")
+
+    resolved_context = build_authorization_context(
+        user_id=user_id,
+        roles=roles,
+        memberships=memberships,
+    )
+    if not resolved_context.roles.intersection({
+        "Administrator",
+        "HR Manager",
+        "Employee",
+        "Employer Manager",
+        "Employer",
+        "Candidate",
+    }):
+        return None
+
+    return resolved_context
+
+
 def search_hr_documents(query: str):
     endpoint = os.environ.get("SEARCH_ENDPOINT")
     index_name = os.environ.get("SEARCH_INDEX")
