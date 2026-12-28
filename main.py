@@ -549,7 +549,9 @@ def get_mcp_authorization_context(principal):
         memberships = _organization_repository.get_active_memberships(user_id)
     except Exception:
         logger.exception("MCP authorization membership lookup failed.")
-        return None
+        if is_employer_identity:
+            return None
+        memberships = []
 
     authorization_principal = dict(principal)
     authorization_principal["id"] = user_id
