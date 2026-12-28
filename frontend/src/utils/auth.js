@@ -241,8 +241,8 @@ async function acquireMcpAccessToken(instance, request, initialize, loginHint = 
     }
 
     account = result.account
-    instance.setActiveAccount(account)
     assertMcpAccountMatchesPortal(account, loginHint)
+    instance.setActiveAccount(account)
     return result.accessToken
   }
 
