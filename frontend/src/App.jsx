@@ -346,7 +346,7 @@ export default function App() {
     Attendance: <Attendance />,
     Applications: <Applications />,
     Schedule: <Schedule />,
-    'Workplace Assistant': <WorkplaceAssistantPage />,
+    'Workplace Assistant': <WorkplaceAssistantPage auth={auth} />,
     'Administration Employers': <AdministrationEmployers auth={auth} />,
     'Employer Access Requests': <EmployerAccessRequests />,
     'Candidate Approvals': <CandidateApprovals />,

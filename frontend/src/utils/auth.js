@@ -12,28 +12,38 @@ import {
   candidateLoginRequest,
 } from './candidateMsal'
 
+let msalInitializationPromise = null
 let candidateInitializationPromise = null
 
 const candidateStartPage = () =>
   `${window.location.origin}/?authMode=candidate`
 
 export async function initializeMsal() {
-  await msalInstance.initialize()
+  if (!msalInitializationPromise) {
+    msalInitializationPromise = (async () => {
+      await msalInstance.initialize()
 
-  const redirectResult =
-    await msalInstance.handleRedirectPromise()
+      const redirectResult =
+        await msalInstance.handleRedirectPromise()
 
-  if (redirectResult?.account) {
-    msalInstance.setActiveAccount(redirectResult.account)
+      if (redirectResult?.account) {
+        msalInstance.setActiveAccount(redirectResult.account)
+      }
+
+      const accounts = msalInstance.getAllAccounts()
+
+      if (!msalInstance.getActiveAccount() && accounts.length === 1) {
+        msalInstance.setActiveAccount(accounts[0])
+      }
+
+      return msalInstance.getActiveAccount()
+    })().catch((error) => {
+      msalInitializationPromise = null
+      throw error
+    })
   }
 
-  const accounts = msalInstance.getAllAccounts()
-
-  if (!msalInstance.getActiveAccount() && accounts.length === 1) {
-    msalInstance.setActiveAccount(accounts[0])
-  }
-
-  return msalInstance.getActiveAccount()
+  return msalInitializationPromise
 }
 
 export async function initializeCandidateMsal() {
@@ -210,6 +220,111 @@ export async function getCandidateCurrentUser() {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+  })
+}
+
+
+async function acquireMcpAccessToken(instance, request, initialize, loginHint = '') {
+  await initialize()
+
+  let account = instance.getActiveAccount()
+
+  if (!account) {
+    const result = await instance.loginPopup({
+      ...request,
+      ...(loginHint ? { loginHint } : {}),
+      prompt: 'select_account',
+    })
+
+    if (!result?.account || !result.accessToken) {
+      throw new Error('Workplace Assistant sign-in did not return an access token.')
+    }
+
+    account = result.account
+    assertMcpAccountMatchesPortal(account, loginHint)
+    instance.setActiveAccount(account)
+    return result.accessToken
+  }
+
+  assertMcpAccountMatchesPortal(account, loginHint)
+
+  try {
+    const result = await instance.acquireTokenSilent({
+      ...request,
+      account,
+    })
+
+    if (result?.account) {
+      instance.setActiveAccount(result.account)
+      assertMcpAccountMatchesPortal(result.account, loginHint)
+    }
+
+    return result.accessToken
+  } catch (error) {
+    if (!(error instanceof InteractionRequiredAuthError)) {
+      throw error
+    }
+
+    const result = await instance.acquireTokenPopup({
+      ...request,
+      account,
+    })
+
+    if (result?.account) {
+      instance.setActiveAccount(result.account)
+      assertMcpAccountMatchesPortal(result.account, loginHint)
+    }
+
+    return result.accessToken
+  }
+}
+
+function assertMcpAccountMatchesPortal(account, loginHint) {
+  const expected = String(loginHint || '').trim().toLowerCase()
+  const actual = String(account?.username || '').trim().toLowerCase()
+
+  if (expected && actual && expected !== actual) {
+    throw new Error(
+      'The Microsoft account selected for Workplace Assistant does not match the signed-in portal account. Please use the same work account.'
+    )
+  }
+}
+
+/**
+ * MCP calls always require an API access token with the configured
+ * access_as_user scope. Unlike ordinary portal API calls, MCP must not
+ * silently fall back to the Easy Auth session cookie.
+ */
+export async function authenticatedMcpFetch(url, options = {}, loginHint = '') {
+  const headers = new Headers(options.headers || {})
+
+  const candidateMode =
+    new URLSearchParams(window.location.search).get('authMode') === 'candidate'
+
+  const accessToken = candidateMode
+    ? await acquireMcpAccessToken(
+        candidateMsalInstance,
+        candidateLoginRequest,
+        initializeCandidateMsal,
+        loginHint,
+      )
+    : await acquireMcpAccessToken(
+        msalInstance,
+        loginRequest,
+        initializeMsal,
+        loginHint,
+      )
+
+  if (!accessToken) {
+    throw new Error('Workplace Assistant sign-in did not return an access token.')
+  }
+
+  headers.set('Authorization', `Bearer ${accessToken}`)
+
+  return fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers,
   })
 }
 

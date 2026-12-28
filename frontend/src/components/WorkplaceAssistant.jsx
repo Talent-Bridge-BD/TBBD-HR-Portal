@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { authenticatedFetch } from '../utils/auth'
+import { authenticatedMcpFetch } from '../utils/auth'
 import workplaceAssistantLogo from '../assets/branding/TBBD Workplace Assistant.png'
 
 const MCP_PROTOCOL_VERSION = '2025-11-25'
@@ -28,8 +28,8 @@ function parseMcpSse(responseText) {
   }
 }
 
-async function sendMcpRequest(message, sessionHeaders = {}) {
-  const response = await authenticatedFetch('/mcp/', {
+async function sendMcpRequest(message, sessionHeaders = {}, loginHint = '') {
+  const response = await authenticatedMcpFetch('/mcp/', {
     method: 'POST',
     headers: {
       Accept: 'application/json, text/event-stream',
@@ -37,7 +37,7 @@ async function sendMcpRequest(message, sessionHeaders = {}) {
       ...sessionHeaders,
     },
     body: JSON.stringify(message),
-  })
+  }, loginHint)
 
   if (response.status === 202) {
     return {
@@ -58,7 +58,7 @@ async function sendMcpRequest(message, sessionHeaders = {}) {
   }
 }
 
-async function searchWorkplaceKnowledge(query) {
+async function searchWorkplaceKnowledge(query, loginHint) {
   const initialization = await sendMcpRequest({
     jsonrpc: '2.0',
     id: 1,
@@ -71,7 +71,7 @@ async function searchWorkplaceKnowledge(query) {
         version: '1.0.0',
       },
     },
-  })
+  }, {}, loginHint)
 
   const sessionId = initialization.sessionId
   const negotiatedVersion =
@@ -92,6 +92,7 @@ async function searchWorkplaceKnowledge(query) {
       method: 'notifications/initialized',
     },
     sessionHeaders,
+    loginHint,
   )
 
   const toolResponse = await sendMcpRequest(
@@ -105,6 +106,7 @@ async function searchWorkplaceKnowledge(query) {
       },
     },
     sessionHeaders,
+    loginHint,
   )
 
   const result = toolResponse.payload?.result
@@ -144,7 +146,7 @@ async function searchWorkplaceKnowledge(query) {
   return { answer, documents }
 }
 
-export default function WorkplaceAssistant({ initialQuestion = '' }) {
+export default function WorkplaceAssistant({ initialQuestion = '', loginHint = '' }) {
   const [question, setQuestion] = useState(initialQuestion)
   const [answer, setAnswer] = useState('')
   const [sources, setSources] = useState([])
@@ -167,7 +169,7 @@ export default function WorkplaceAssistant({ initialQuestion = '' }) {
     setSources([])
 
     try {
-      const result = await searchWorkplaceKnowledge(query)
+      const result = await searchWorkplaceKnowledge(query, loginHint)
 
       setAnswer(result.answer)
 
