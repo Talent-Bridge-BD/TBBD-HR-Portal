@@ -11,6 +11,29 @@ function getSourceName(document = '') {
     .trim()
 }
 
+function getSafeSourceUrl(value = '') {
+  if (typeof value !== 'string' || !value.trim()) return null
+
+  try {
+    const url = new URL(value.trim())
+
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== 'loyaltrademanagementltd315.sharepoint.com' ||
+      url.username ||
+      url.password ||
+      url.port ||
+      !url.pathname.startsWith('/sites/tbbd-hr-documents/')
+    ) {
+      return null
+    }
+
+    return url.href
+  } catch {
+    return null
+  }
+}
+
 function parseMcpSse(responseText) {
   const dataLines = responseText
     .split(/\r?\n/)
@@ -137,8 +160,19 @@ async function searchWorkplaceKnowledge(query) {
 
   const documents = Array.isArray(structuredContent.sources)
     ? structuredContent.sources
-        .map((source) => source?.document)
-        .filter((document) => typeof document === 'string' && document.trim())
+        .map((source) => {
+          const document = source?.document
+
+          if (typeof document !== 'string' || !document.trim()) {
+            return null
+          }
+
+          return {
+            document: document.trim(),
+            url: getSafeSourceUrl(source?.url),
+          }
+        })
+        .filter(Boolean)
     : []
 
   return { answer, documents }
@@ -172,11 +206,18 @@ export default function WorkplaceAssistant({ initialQuestion = '' }) {
       setAnswer(result.answer)
 
       const uniqueSources = [
-        ...new Set(
+        ...new Map(
           result.documents
-            .map(getSourceName)
-            .filter(Boolean),
-        ),
+            .map((source) => ({
+              ...source,
+              displayName: getSourceName(source.document),
+            }))
+            .filter((source) => source.displayName)
+            .map((source) => [
+              source.url || source.document,
+              source,
+            ]),
+        ).values(),
       ]
 
       setSources(uniqueSources)
@@ -247,9 +288,24 @@ export default function WorkplaceAssistant({ initialQuestion = '' }) {
 
                 <div className="assistant-source-list">
                   {sources.map((source) => (
-                    <span className="assistant-source" key={source}>
-                      {source}
-                    </span>
+                    source.url ? (
+                      <a
+                        className="assistant-source"
+                        href={source.url}
+                        key={source.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {source.displayName}
+                      </a>
+                    ) : (
+                      <span
+                        className="assistant-source"
+                        key={source.document}
+                      >
+                        {source.displayName}
+                      </span>
+                    )
                   ))}
                 </div>
               </div>

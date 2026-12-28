@@ -284,7 +284,7 @@ def test_mcp_authorized_roles_can_call_search(client, monkeypatch, role):
         lambda query: [
             {
                 "document": "Leave Policy.pdf",
-                "source": "https://sharepoint.internal/sites/hr/LeavePolicy.pdf",
+                "source": "https://loyaltrademanagementltd315.sharepoint.com/sites/tbbd-hr-documents/Shared%20Documents/LeavePolicy.pdf",
                 "score": 0.99,
                 "snippet": "Internal retrieved policy excerpt.",
             }
@@ -312,13 +312,40 @@ def test_mcp_authorized_roles_can_call_search(client, monkeypatch, role):
         "The approved leave policy answer."
     )
     assert result["structuredContent"]["sources"] == [
-        {"document": "Leave Policy.pdf"}
+        {
+            "document": "Leave Policy.pdf",
+            "url": (
+                "https://loyaltrademanagementltd315.sharepoint.com"
+                "/sites/tbbd-hr-documents/Shared%20Documents/LeavePolicy.pdf"
+            ),
+        }
     ]
     assert "sharepoint.internal" not in response.text
     assert "Internal retrieved policy excerpt." not in response.text
     assert result["content"][0]["text"] == (
         "The approved leave policy answer."
     )
+
+
+@pytest.mark.parametrize(
+    ("source_url", "expected"),
+    [
+        (
+            "https://loyaltrademanagementltd315.sharepoint.com/sites/tbbd-hr-documents/Shared%20Documents/LeavePolicy.pdf",
+            True,
+        ),
+        ("http://loyaltrademanagementltd315.sharepoint.com/sites/tbbd-hr-documents/file.pdf", False),
+        ("https://example.com/sites/tbbd-hr-documents/file.pdf", False),
+        ("https://loyaltrademanagementltd315.sharepoint.com/sites/other-site/file.pdf", False),
+        ("https://user@loyaltrademanagementltd315.sharepoint.com/sites/tbbd-hr-documents/file.pdf", False),
+        ("https://loyaltrademanagementltd315.sharepoint.com:8443/sites/tbbd-hr-documents/file.pdf", False),
+    ],
+)
+def test_mcp_source_url_allowlist(source_url, expected):
+    from services.mcp_server import _safe_source_url
+
+    result = _safe_source_url(source_url)
+    assert (result == source_url) is expected
 
 
 def test_mcp_rejects_non_string_query(client, monkeypatch):

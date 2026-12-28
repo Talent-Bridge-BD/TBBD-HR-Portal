@@ -5,6 +5,7 @@ import logging
 import os
 
 import requests
+from urllib.parse import urlsplit
 from fastapi import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -22,6 +23,47 @@ logger = logging.getLogger(__name__)
 TOOL_NAME = "Semantic_Hybrid_Search"
 MAX_QUERY_LENGTH = 2000
 ALLOWED_ROLES = {"Administrator", "HR Manager"}
+
+
+def _safe_source_url(value):
+    """Return only approved TBBD HR SharePoint document URLs."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+
+    candidate = value.strip()
+
+    try:
+        parsed = urlsplit(candidate)
+        port = parsed.port
+    except ValueError:
+        return None
+
+    if (
+        parsed.scheme.lower() != "https"
+        or parsed.hostname != "loyaltrademanagementltd315.sharepoint.com"
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+        or not parsed.path.startswith("/sites/tbbd-hr-documents/")
+    ):
+        return None
+
+    return candidate
+
+
+def _source_metadata(result):
+    document = result.get("document")
+
+    if not isinstance(document, str) or not document.strip():
+        return None
+
+    metadata = {"document": document.strip()}
+    source_url = _safe_source_url(result.get("source"))
+
+    if source_url:
+        metadata["url"] = source_url
+
+    return metadata
 
 
 def _allowed_hosts():
@@ -247,13 +289,11 @@ async def _call_tool(ctx, params):
             structuredContent={
                 "answer": answer,
                 "sources": [
-                    {"document": result["document"]}
+                    source
                     for result in results
-                    if (
-                        isinstance(result, dict)
-                        and isinstance(result.get("document"), str)
-                        and result["document"].strip()
-                    )
+                    if isinstance(result, dict)
+                    for source in [_source_metadata(result)]
+                    if source is not None
                 ],
             },
         )

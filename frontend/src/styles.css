@@ -1254,6 +1254,14 @@ button {
   color: #5c6c80;
   font-size: 10.5px;
   font-weight: 650;
+  text-decoration: none;
+}
+
+a.assistant-source:hover,
+a.assistant-source:focus-visible {
+  border-color: #9aabc0;
+  color: #244c78;
+  text-decoration: underline;
 }
 
 .assistant-error {
