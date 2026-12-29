@@ -103,6 +103,40 @@ export async function getAccessToken(account = msalInstance.getActiveAccount()) 
 
 export async function getCurrentUser() {
   const candidateMode = isCandidateMode()
+
+  if (candidateMode) {
+    const onboardingResponse = await fetch(
+      '/api/candidate/onboarding',
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+        },
+      }
+    )
+
+    if (onboardingResponse.status === 401) {
+      return {
+        authenticated: false,
+        user: null,
+        roles: [],
+      }
+    }
+
+    if (!onboardingResponse.ok) {
+      const errorBody = await onboardingResponse.json().catch(() => ({}))
+      const detail =
+        typeof errorBody.detail === 'string'
+          ? errorBody.detail
+          : 'Candidate onboarding could not be completed.'
+
+      throw new Error(
+        `Candidate onboarding failed (${onboardingResponse.status}): ${detail}`
+      )
+    }
+  }
+
   const account = msalInstance.getActiveAccount()
 
   const response =
@@ -124,8 +158,10 @@ export async function getCurrentUser() {
 
   const user = await response.json()
 
-  if (candidateMode &&
-      (!user?.authenticated || !user?.roles?.includes('Candidate'))) {
+  if (
+    candidateMode &&
+    (!user?.authenticated || !user?.roles?.includes('Candidate'))
+  ) {
     return {
       authenticated: false,
       user: null,

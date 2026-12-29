@@ -416,3 +416,43 @@ def test_entra_principal_preserves_validated_delegated_scope(monkeypatch):
         "typ": "scp",
         "val": "access_as_user User.Read",
     } in principal["claims"]
+
+
+def test_easy_auth_extracts_candidate_portal_identity():
+    principal = {
+        "claims": [
+            {
+                "typ": "tid",
+                "val": local_auth.TBBD_EXTERNAL_ID_TENANT_ID,
+            },
+            {
+                "typ": "aud",
+                "val": local_auth.TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID,
+            },
+            {
+                "typ": "preferred_username",
+                "val": "candidate@example.test",
+            },
+            {
+                "typ": "name",
+                "val": "TBBD External Candidate",
+            },
+        ]
+    }
+
+    encoded = base64.b64encode(
+        json.dumps(principal).encode("utf-8")
+    ).decode("ascii")
+
+    headers = {
+        "X-MS-CLIENT-PRINCIPAL-ID": "candidate-user-id",
+        "X-MS-CLIENT-PRINCIPAL": encoded,
+        "X-MS-CLIENT-PRINCIPAL-NAME": "TBBD External Candidate",
+    }
+
+    result = local_auth._get_easy_auth_principal(make_request(headers))
+
+    assert result["id"] == "candidate-user-id"
+    assert result["tenant_id"] == local_auth.TBBD_EXTERNAL_ID_TENANT_ID
+    assert local_auth.TBBD_CANDIDATE_EXTERNAL_ID_CLIENT_ID in result["audiences"]
+    assert result["email"] == "candidate@example.test"

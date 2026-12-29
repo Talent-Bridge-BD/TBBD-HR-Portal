@@ -68,6 +68,7 @@ export default function App() {
   const [activePage, setActivePage] = useState('Dashboard')
   const [auth, setAuth] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
 
   const isCandidateMode =
     new URLSearchParams(window.location.search).get('authMode') === 'candidate'
@@ -99,6 +100,13 @@ export default function App() {
       })
       .catch((error) => {
         console.error('Failed to load current user:', error)
+        if (mounted) {
+          setAuthError(
+            error instanceof Error
+              ? error.message
+              : 'Candidate authentication could not be completed.'
+          )
+        }
       })
       .finally(() => {
         if (mounted) {
@@ -146,6 +154,23 @@ export default function App() {
 
 {isCandidateMode ? (
               <>
+                {authError && (
+                  <div
+                    role="alert"
+                    aria-live="assertive"
+                    style={{
+                      color: '#B42318',
+                      border: '1px solid #FDA29B',
+                      borderRadius: '6px',
+                      padding: '12px',
+                      marginBottom: '14px',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <strong>Candidate sign-in could not be completed.</strong>
+                    <p style={{ margin: '6px 0 0' }}>{authError}</p>
+                  </div>
+                )}
                 <p>
                   Sign in to your candidate account, or register if you are new.
                 </p>
