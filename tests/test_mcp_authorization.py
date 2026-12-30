@@ -707,3 +707,301 @@ def test_mcp_context_grants_workforce_candidate_only_when_assignment_active(
 
     assert context is not None
     assert context.roles == frozenset({"Candidate"})
+
+@pytest.mark.parametrize("role", ["Administrator", "HR Manager"])
+def test_mcp_resources_are_listed_only_for_hr_roles(
+    client,
+    monkeypatch,
+    role,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal(role),
+    )
+
+    response, payload = mcp_request(client, None, "resources/list")
+
+    assert response.status_code == 200
+    resources = payload["result"]["resources"]
+    assert len(resources) == 1
+    assert resources[0]["uri"] == "tbbd://workplace/policies/search"
+    assert resources[0]["mimeType"] == "text/markdown"
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["Candidate", "Employer", "Employer Manager", "Employee"],
+)
+def test_non_hr_roles_cannot_discover_internal_policy_resources(
+    client,
+    monkeypatch,
+    role,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal(role),
+    )
+
+    response, payload = mcp_request(client, None, "resources/list")
+
+    assert response.status_code == 200
+    assert payload["result"]["resources"] == []
+
+
+@pytest.mark.parametrize("role", ["Administrator", "HR Manager"])
+def test_hr_roles_can_list_policy_resource_templates(
+    client,
+    monkeypatch,
+    role,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal(role),
+    )
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "resources/templates/list",
+    )
+
+    assert response.status_code == 200
+    templates = payload["result"]["resourceTemplates"]
+    assert len(templates) == 1
+    assert (
+        templates[0]["uriTemplate"]
+        == "tbbd://workplace/policies/search{?q}"
+    )
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["Candidate", "Employer", "Employer Manager", "Employee"],
+)
+def test_non_hr_roles_cannot_discover_internal_policy_templates(
+    client,
+    monkeypatch,
+    role,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal(role),
+    )
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "resources/templates/list",
+    )
+
+    assert response.status_code == 200
+    assert payload["result"]["resourceTemplates"] == []
+
+
+@pytest.mark.parametrize("role", ["Administrator", "HR Manager"])
+def test_hr_roles_can_read_policy_resource(
+    client,
+    monkeypatch,
+    role,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal(role),
+    )
+
+    search_called = []
+
+    def fake_search(query):
+        search_called.append(query)
+        return [
+            {
+                "document": "Annual Leave Policy",
+                "snippet": "Employees may apply for annual leave.",
+                "source": "internal-test-source",
+                "score": 0.95,
+            }
+        ]
+
+    monkeypatch.setattr(main, "search_hr_documents", fake_search)
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "resources/read",
+        {
+            "uri": (
+                "tbbd://workplace/policies/search"
+                "?q=Annual%20leave"
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    assert search_called == ["Annual leave"]
+
+    contents = payload["result"]["contents"]
+    assert len(contents) == 1
+    assert contents[0]["mimeType"] == "text/markdown"
+    assert "Annual Leave Policy" in contents[0]["text"]
+    assert "Employees may apply for annual leave." in contents[0]["text"]
+    assert "internal-test-source" not in contents[0]["text"]
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["Candidate", "Employer", "Employer Manager", "Employee"],
+)
+def test_non_hr_roles_cannot_read_internal_policy_resource(
+    client,
+    monkeypatch,
+    role,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal(role),
+    )
+
+    search_called = []
+
+    def fake_search(query):
+        search_called.append(query)
+        return []
+
+    monkeypatch.setattr(main, "search_hr_documents", fake_search)
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "resources/read",
+        {
+            "uri": (
+                "tbbd://workplace/policies/search?q=Annual%20leave"
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    assert payload.get("error") or payload.get("result", {}).get("isError")
+    assert search_called == []
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "https://workplace/policies/search?q=leave",
+        "tbbd://other/policies/search?q=leave",
+        "tbbd://workplace/other?q=leave",
+        "tbbd://workplace/policies/search?q=leave#fragment",
+    ],
+)
+def test_policy_resource_rejects_invalid_uris(
+    client,
+    monkeypatch,
+    uri,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal("Administrator"),
+    )
+
+    search_called = []
+
+    def fake_search(query):
+        search_called.append(query)
+        return []
+
+    monkeypatch.setattr(main, "search_hr_documents", fake_search)
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "resources/read",
+        {"uri": uri},
+    )
+
+    assert response.status_code == 200
+    assert payload.get("error") or payload.get("result", {}).get("isError")
+    assert search_called == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "q=leave&q=holiday",
+        "q=",
+        "q=leave&other=value",
+        "q=leave&",
+        "q=" + ("x" * 2001),
+    ],
+)
+def test_policy_resource_rejects_invalid_queries_without_search(
+    client,
+    monkeypatch,
+    query,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal("HR Manager"),
+    )
+
+    search_called = []
+
+    def fake_search(value):
+        search_called.append(value)
+        return []
+
+    monkeypatch.setattr(main, "search_hr_documents", fake_search)
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "resources/read",
+        {
+            "uri": f"tbbd://workplace/policies/search?{query}"
+        },
+    )
+
+    assert response.status_code == 200
+    assert payload.get("error") or payload.get("result", {}).get("isError")
+    assert search_called == []
+
+
+def test_policy_resource_without_query_returns_usage_guide(
+    client,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        main,
+        "get_request_principal",
+        lambda request: make_principal("Administrator"),
+    )
+
+    search_called = []
+
+    def fake_search(query):
+        search_called.append(query)
+        return []
+
+    monkeypatch.setattr(main, "search_hr_documents", fake_search)
+
+    response, payload = mcp_request(
+        client,
+        None,
+        "resources/read",
+        {"uri": "tbbd://workplace/policies/search"},
+    )
+
+    assert response.status_code == 200
+    contents = payload["result"]["contents"]
+    assert len(contents) == 1
+    assert "TBBD Workplace Policy Search" in contents[0]["text"]
+    assert "URL-encoded" in contents[0]["text"]
+    assert search_called == []

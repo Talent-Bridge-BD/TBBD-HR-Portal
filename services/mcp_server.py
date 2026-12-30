@@ -3,6 +3,7 @@
 import contextlib
 import logging
 import os
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 from fastapi import HTTPException
@@ -333,10 +334,171 @@ async def _call_tool(ctx, params):
         )
 
 
+RESOURCE_URI = "tbbd://workplace/policies/search"
+
+
+async def _list_resources(ctx, params):
+    authorization_context = _request_authorization_context(ctx)
+    if not _has_tool_permission(authorization_context, TOOL_NAME):
+        return types.ListResourcesResult(resources=[])
+
+    return types.ListResourcesResult(
+        resources=[
+            types.Resource(
+                name="TBBD Workplace Policy Search",
+                title="TBBD Workplace Policy Search",
+                uri=RESOURCE_URI,
+                description=(
+                    "Search internal TBBD HR policy excerpts. "
+                    "Append a URL-encoded q parameter containing "
+                    "the policy question when reading this resource."
+                ),
+                mime_type="text/markdown",
+            )
+        ]
+    )
+
+
+async def _list_resource_templates(ctx, params):
+    authorization_context = _request_authorization_context(ctx)
+    if not _has_tool_permission(authorization_context, TOOL_NAME):
+        return types.ListResourceTemplatesResult(resourceTemplates=[])
+
+    return types.ListResourceTemplatesResult(
+        resourceTemplates=[
+            types.ResourceTemplate(
+                name="TBBD Workplace Policy Search",
+                title="TBBD Workplace Policy Search",
+                uri_template="tbbd://workplace/policies/search{?q}",
+                description=(
+                    "Search internal TBBD HR policy excerpts. "
+                    "Supply one q parameter containing the policy question."
+                ),
+                mime_type="text/markdown",
+            )
+        ]
+    )
+
+
+async def _read_resource(ctx, params):
+    authorization_context = _request_authorization_context(ctx)
+    if not _has_tool_permission(authorization_context, TOOL_NAME):
+        raise ValueError("This identity is not authorized.")
+
+    uri = getattr(params, "uri", None)
+    if not isinstance(uri, str) or not uri:
+        raise ValueError("A valid workplace resource URI is required.")
+
+    try:
+        parsed = urlsplit(uri)
+    except ValueError:
+        raise ValueError("Unknown workplace resource.") from None
+
+    if (
+        parsed.scheme != "tbbd"
+        or parsed.netloc != "workplace"
+        or parsed.path != "/policies/search"
+        or parsed.fragment
+    ):
+        raise ValueError("Unknown workplace resource.")
+
+    if not parsed.query:
+        guide = (
+            "# TBBD Workplace Policy Search\n\n"
+            "This resource provides access to internal workplace policy search.\n\n"
+            "Use the resource template "
+            "`tbbd://workplace/policies/search{?q}` and supply "
+            "one URL-encoded `q` parameter containing your policy question.\n\n"
+            "Example: `tbbd://workplace/policies/search?q=Annual%20leave`"
+        )
+        return types.ReadResourceResult(
+            contents=[
+                types.TextResourceContents(
+                    uri=uri,
+                    mime_type="text/markdown",
+                    text=guide,
+                )
+            ]
+        )
+
+    try:
+        query_params = parse_qs(
+            parsed.query,
+            keep_blank_values=True,
+            strict_parsing=True,
+        )
+    except ValueError:
+        raise ValueError("Invalid resource query parameters.") from None
+
+    if set(query_params) != {"q"} or len(query_params["q"]) != 1:
+        raise ValueError("A single q query parameter is required.")
+
+    query = query_params["q"][0].strip()
+    if not query:
+        raise ValueError("A policy search query is required.")
+
+    if len(query) > MAX_QUERY_LENGTH:
+        raise ValueError("The policy search query is too long.")
+
+    import main
+
+    try:
+        results = main.search_hr_documents(query)
+        sections = ["# TBBD Workplace Policy Search Results"]
+
+        if not results:
+            sections.append("No relevant policy excerpts were found.")
+
+        for index, result in enumerate(results, start=1):
+            if not isinstance(result, dict):
+                continue
+
+            document = result.get("document")
+            snippet = result.get("snippet")
+
+            if not isinstance(snippet, str) or not snippet.strip():
+                continue
+
+            if not isinstance(document, str) or not document.strip():
+                document = "TBBD HR Policy"
+
+            sections.append(
+                f"## {index}. {document.strip()}\n\n{snippet.strip()}"
+            )
+
+        return types.ReadResourceResult(
+            contents=[
+                types.TextResourceContents(
+                    uri=uri,
+                    mime_type="text/markdown",
+                    text="\n\n".join(sections),
+                )
+            ]
+        )
+
+    except requests.HTTPError:
+        logger.exception("MCP resource Azure AI Search request failed.")
+        raise ValueError(
+            "The workplace knowledge search is temporarily unavailable."
+        ) from None
+
+    except ValueError:
+        raise
+
+    except Exception:
+        logger.exception("MCP workplace resource read failed.")
+        raise ValueError(
+            "The workplace resource could not be read."
+        ) from None
+
+
 mcp_server = Server(
     "TBBD-HR-Portal",
     on_list_tools=_list_tools,
     on_call_tool=_call_tool,
+    on_list_resources=_list_resources,
+    on_list_resource_templates=_list_resource_templates,
+    on_read_resource=_read_resource,
 )
 
 transport_security = TransportSecuritySettings(
