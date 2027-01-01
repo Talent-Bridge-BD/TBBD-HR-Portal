@@ -208,19 +208,46 @@ export async function getCurrentUser() {
 export async function getCandidateCurrentUser() {
   await initializeCandidateMsal()
 
-  if (!candidateMsalInstance.getActiveAccount()) {
-    return fetchCurrentUser()
+  const account = candidateMsalInstance.getActiveAccount()
+  const requestOptions = {
+    credentials: 'include',
   }
 
-  const accessToken = await getCandidateAccessToken()
+  if (account) {
+    const accessToken = await getCandidateAccessToken()
 
-  if (!accessToken) return null
+    if (!accessToken) {
+      return null
+    }
 
-  return fetchCurrentUser({
-    headers: {
+    requestOptions.headers = {
       Authorization: `Bearer ${accessToken}`,
-    },
+    }
+  }
+
+  const onboardingResponse = await fetch('/api/candidate/onboarding', {
+    method: 'POST',
+    ...requestOptions,
   })
+
+
+  if (!onboardingResponse.ok) {
+    let detail = ''
+
+    try {
+      const payload = await onboardingResponse.json()
+      detail = payload?.detail || ''
+    } catch {
+      // Response may not contain JSON.
+    }
+
+    throw new Error(
+      `Candidate onboarding failed (${onboardingResponse.status})` +
+      (detail ? `: ${detail}` : '')
+    )
+  }
+
+  return fetchCurrentUser(requestOptions)
 }
 
 
